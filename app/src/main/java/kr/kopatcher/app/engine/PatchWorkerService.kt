@@ -79,8 +79,8 @@ class PatchWorkerService : Service() {
             watching.set(false)
             watcher?.join()
         }
+        val previous=Job.read(this,gameId)
         try {
-                val previous=Job.read(this,gameId)
                 job.save(this)
                 val base=GameCatalogLoader.loadBundled(this).single{it.id==gameId}
                 require(job.channel in listOf("stable","beta"))
@@ -104,7 +104,7 @@ class PatchWorkerService : Service() {
                 jobDir.deleteRecursively()
                 check(jobDir.mkdirs())
                 signedApk.parentFile!!.mkdirs()
-                if(previous!=null && previous.id!=job.id) previous.apk(this).delete()
+                // Keep the prior output until the replacement has passed verification.
                 check(baseFilesDir.usableSpace>File(sourceApkPath).length()*3+384L*1024*1024){"저장 공간을 확보한 뒤 다시 시도해 주세요."}
                 val managedDir=prepareManagedRuntime()
                 val cacheDir=File(baseFilesDir,"cache").apply{mkdirs()}
@@ -208,11 +208,22 @@ class PatchWorkerService : Service() {
                 BuildStamp.verify(this,signedApk,inspect(),job.id)
                 val sha=signedApk.inputStream().digest256()
                 job.copy(state="READY",stage="Ready",message="설치 준비 완료",apkSha=sha).save(this)
+                if(previous!=null && previous.id!=job.id)runCatching{previous.apk(this).delete()}
         } catch(t:Throwable) {
             finishWatching()
             signedApk.delete()
             runCatching { logOut.appendText(t.stackTraceToString()) }
-            job.copy(state="ERROR",stage="Failed",message=(t.message ?: t.javaClass.simpleName).take(400)).save(this)
+            val detail=t.message.orEmpty()
+            val message=when {
+                detail.contains("공간") || detail.contains("ENOSPC") -> "저장 공간 부족 · 여유 공간을 확보한 후 다시 시도하세요."
+                detail.startsWith("모드 다운로드") -> "모드 다운로드 또는 검증 실패 · 연결을 확인하고 업데이트를 다시 확인하세요."
+                detail.contains("서명") -> "서명 확인 실패 · 앱을 삭제하지 말고 기존 패치기와 키를 확인하세요."
+                detail.contains("바뀌") || detail.contains("변경") -> "설치 구성이 변경됐습니다. 업데이트를 다시 확인하세요."
+                else -> "한글판 생성 실패 · 기존 설치는 유지됩니다. 원본과 배포 정보를 다시 확인하세요."
+            }
+            if(previous?.state=="READY" && previous.apk(this).isFile && previous.plan==job.plan)
+                previous.copy(message=message).save(this)
+            else job.copy(state="ERROR",stage="Failed",message=message).save(this)
         } finally { jobDir.deleteRecursively() }
     }
 

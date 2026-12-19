@@ -15,8 +15,8 @@ android {
         applicationId = "kr.kopatcher.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 24
-        versionName = "2.1.0"
+        versionCode = 26
+        versionName = "2.1.1"
 
         ndk {
             abiFilters += "arm64-v8a"

@@ -44,6 +44,28 @@ class ReleaseChecks {
         reject(r,release(3,"0.6.3","old",end));
         reject(r,release(3,"0.6.4","other",end));
         reject(r,release(3,"0.6.5","v5",1));
+        var app=new PatcherRelease(1,26,"2.1.1","a",100L,end,true,"test");
+        check(!app.getNewer(),"current patcher");
+        check(app.accepts(app),"same patcher metadata");
+        check(!app.accepts(new PatcherRelease(2,26,"2.1.1","b",100L,end,true,"test")),"substituted APK");
+        check(!app.accepts(new PatcherRelease(2,25,"2.1.0","a",100L,end,true,"test")),"patcher downgrade");
+        check(!app.accepts(new PatcherRelease(1,27,"2.1.2","b",100L,end,true,"test")),"repeated sequence");
+        check(app.accepts(new PatcherRelease(2,27,"2.1.2","b",100L,end,true,"test")),"next patcher");
+        check(!new PatcherRelease(2,27,"2.1.2","b",100L,end,false,"test").getNewer(),"withdrawn patcher");
+        check(!new PatcherRelease(2,27,"2.1.2","b",100L,1L,true,"test").getNewer(),"expired patcher");
+        String job="d919e7dd-a3c9-4f0f-a873-8dbb6756a901";
+        String module="83ef0171-595f-4308-85cb-37abb3f3c556";
+        var stamp=new BuildStamp("dll","0.6.5",job,"zip","loader",100L,module);
+        String msg=job+"|0.6.5|"+module+"|ready|current";
+        var receipt=RuntimeReceipt.Companion.parse(msg);
+        check("ready".equals(receipt.state(stamp)),"matching runtime");
+        check("unsupported".equals(receipt.state(old)),"old runtime");
+        check("pending".equals(RuntimeReceipt.Companion.parse(msg.replace(job,module)).state(stamp)),"old installation");
+        check("mismatch".equals(RuntimeReceipt.Companion.parse(msg.replace(module,job)).state(stamp)),"wrong build");
+        check("mismatch".equals(RuntimeReceipt.Companion.parse(msg.replace("0.6.5","0.6.4")).state(stamp)),"different version");
+        check("failed".equals(RuntimeReceipt.Companion.parse(msg.replace("ready","failed")).state(stamp)),"failed init");
+        check(RuntimeReceipt.Companion.parse(msg+"|extra")==null,"extra fields");
+        check(RuntimeReceipt.Companion.parse(msg.replace("current","other"))==null,"reject free text");
         System.out.println(n+" checks passed");
     }
 }

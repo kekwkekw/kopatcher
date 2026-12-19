@@ -43,7 +43,7 @@ def build(args):
     args.output.mkdir(parents=True,exist_ok=True)
     if dst.exists() and digest(dst.read_bytes())!=digest(body):raise ValueError('Never replace a published artifact')
     if not dst.exists():dst.write_bytes(body)
-    feed=ROOT/'channels'/args.channel/(args.edition+'.json')
+    feed=args.feeds/args.channel/(args.edition+'.json')
     seq=1
     if feed.exists():
         envelope=json.loads(feed.read_bytes())
@@ -57,6 +57,11 @@ def build(args):
     release=dict(schema=1,edition=args.edition,channel=args.channel,serial=seq,issued=now,expires=now+args.days*86400,
         version=version,enabled=not args.withdraw,bytes=len(body),sha256=digest(body),files=file_hashes,sourceCodes=args.code,
         unity=args.unity,loaderSha=game['loaderSha'],minPatcher=args.minimum,abi='arm64-v8a',summary=args.summary)
+    if args.module_id:
+        import uuid
+        release['moduleId']=str(uuid.UUID(args.module_id))
+    if feed.exists() and version==previous['version'] and previous.get('moduleId')!=release.get('moduleId'):
+        raise ValueError('module id changed')
     payload=json.dumps(release,separators=(',',':'),ensure_ascii=False,sort_keys=True).encode()
     sig=signing_key().sign(payload,padding.PKCS1v15(),hashes.SHA256())
     feed.parent.mkdir(parents=True,exist_ok=True)
@@ -75,6 +80,8 @@ if __name__=='__main__':
         p.add_argument('--code',type=int,action='append',required=True)
         p.add_argument('--input',type=Path,required=True)
         p.add_argument('--output',type=Path,required=True)
+        p.add_argument('--module-id',help='Runtime assembly MVID in UUID format')
+        p.add_argument('--feeds',type=Path,default=ROOT/'channels')
         p.add_argument('--minimum',type=int,default=24)
         p.add_argument('--days',type=int,default=180)
         p.add_argument('--withdraw',action='store_true')

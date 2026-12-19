@@ -16,7 +16,7 @@ fun InputStream.digest256():String = use { input ->
     sha.digest().joinToString("") { "%02x".format(it.toInt() and 255) }
 }
 
-data class BuildStamp(val sha:String,val version:String?,val job:String?,val modSha:String?=null,val loaderSha:String?=null,val sourceUpdated:Long?=null) {
+data class BuildStamp @JvmOverloads constructor(val sha:String,val version:String?,val job:String?,val modSha:String?=null,val loaderSha:String?=null,val sourceUpdated:Long?=null,val moduleId:String?=null) {
     companion object {
         fun read(file:File, entry:GameEntry):BuildStamp? = runCatching {
             ZipFile(file).use { zip ->
@@ -28,7 +28,8 @@ data class BuildStamp(val sha:String,val version:String?,val job:String?,val mod
                 }
                 if(meta!=null) require(meta.getString("dllSha")==hash && meta.getString("gameId")==entry.id)
                 BuildStamp(hash,meta?.getString("version") ?: entry.versions[hash],meta?.getString("job"),
-                    meta?.optString("modSha")?.ifBlank{null},meta?.optString("loaderSha")?.ifBlank{null},meta?.optLong("sourceUpdated"))
+                    meta?.optString("modSha")?.ifBlank{null},meta?.optString("loaderSha")?.ifBlank{null},meta?.optLong("sourceUpdated"),
+                    meta?.optString("moduleId")?.takeIf{RuntimeReceipt.uuid.matches(it)})
             }
         }.getOrNull()
 
@@ -37,7 +38,7 @@ data class BuildStamp(val sha:String,val version:String?,val job:String?,val mod
             put("appName",entry.targetAppName)
             put("sourceCode",source.versionCode); put("sourceUpdated",source.updated)
             put("dllSha",entry.dllSha); put("version",entry.version)
-            put("format",1); put("sourceSigner",entry.sourceCert);put("unity",source.unity)
+            put("format",2); put("moduleId",entry.release?.moduleId); put("sourceSigner",entry.sourceCert);put("unity",source.unity)
             put("modSha",entry.modSha); put("loaderSha",entry.loaderSha)
         }.toString().toByteArray()
 
@@ -49,7 +50,7 @@ data class BuildStamp(val sha:String,val version:String?,val job:String?,val mod
             val stamp=read(file,game.entry)
             check(stamp?.job==id && stamp.sha==game.entry.dllSha &&
                 stamp.modSha==game.entry.modSha && stamp.loaderSha==game.entry.loaderSha && stamp.version==game.entry.version &&
-                stamp.sourceUpdated==game.source?.updated){"생성한 APK의 모드가 선택한 모드와 다릅니다."}
+                stamp.moduleId==game.entry.release?.moduleId && stamp.sourceUpdated==game.source?.updated){"생성한 APK의 모드가 선택한 모드와 다릅니다."}
             game.entry.release?.let { r->
                 ZipFile(file).use { apk->
                     for((name,hash) in r.files){

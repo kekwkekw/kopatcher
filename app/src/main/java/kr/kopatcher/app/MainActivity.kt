@@ -31,6 +31,9 @@ class MainActivity : ComponentActivity() {
     private var busy by mutableStateOf(false)
     private var note by mutableStateOf("")
     private var legacy by mutableStateOf(false)
+    private var patcher by mutableStateOf<PatcherRelease?>(null)
+    private var updateNote by mutableStateOf("")
+    private var recovery by mutableStateOf<GameUiState?>(null)
     private var auto:String?=null
     private var requestedGame:String?=null
     private var foreground=false
@@ -42,15 +45,35 @@ class MainActivity : ComponentActivity() {
         setContent {
             MaterialTheme(colorScheme=lightColorScheme(primary=Color(0xff3651AA),background=Color(0xffF4F6FB))) {
                 Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background) {
+                    recovery?.let { g->
+                        AlertDialog(onDismissRequest={recovery=null},title={Text("한글판 복구")},
+                            text={Text("현재 원본과 검증된 모드 "+g.entry.version+"로 한글판을 다시 만듭니다. 손상된 모드 캐시는 다시 받습니다. 원본 게임, 설정과 서명 키는 삭제하지 않습니다. 설치 후 게임을 완전히 종료하고 재실행하세요.")},
+                            confirmButton={TextButton(enabled=!busy,onClick={
+                                recovery=null
+                                games.firstOrNull{it.entry.id==g.entry.id && it.entry.identity==g.entry.identity}?.let{begin(it)}
+                            }){Text("복구 시작")}},
+                            dismissButton={TextButton(onClick={recovery=null}){Text("취소")}})
+                    }
                     Column(Modifier.systemBarsPadding().verticalScroll(rememberScrollState()).padding(20.dp),
                         verticalArrangement=Arrangement.spacedBy(14.dp)) {
                         Text("한국어 패치",style=MaterialTheme.typography.headlineMedium,fontWeight=FontWeight.Bold)
                         Text("설치기 ${BuildConfig.VERSION_NAME}  ·  게임별 업데이트",color=Color(0xff496187))
+                        val next=patcher
+                        if(next?.newer==true) {
+                            Card(Modifier.fillMaxWidth()){
+                                Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+                                    Text("패치기 "+next.version+" 업데이트",fontWeight=FontWeight.Bold)
+                                    Text(next.summary)
+                                    Button(enabled=!busy,onClick={upgrade(next)}){Text("패치기 업데이트")}
+                                }
+                            }
+                        } else if(updateNote.isNotBlank()) Text(updateNote,style=MaterialTheme.typography.bodySmall)
+                        else if(next!=null)Text(if(!next.enabled)"패치기 배포 일시 중지" else if(next.code==BuildConfig.VERSION_CODE.toLong())"패치기 최신 버전" else "공개판보다 높은 패치기 사용 중",style=MaterialTheme.typography.bodySmall)
                         if(note.isNotEmpty()) Text(note,color=Color(0xff913821))
                         if(games.isEmpty() && note.isEmpty()) Text("설치 정보를 확인하고 있습니다.")
                         games.forEach { gameCard(it) }
                         if(legacy) Text("이전 설치기의 작업 기록을 보관했습니다. 새 설치에는 사용하지 않습니다.")
-                        Text("설치 버전은 한글판 APK 기준입니다. 업데이트 후 게임을 한 번 실행해 주세요. 번역 데이터는 게임에서 갱신합니다.",
+                        Text("업데이트 후 게임을 한 번 실행하세요. 실행 기록은 기기에만 저장됩니다. 패치기를 지우면 한글판 업데이트에 필요한 서명 키가 사라질 수 있습니다.",
                             style=MaterialTheme.typography.bodySmall)
                         TextButton(enabled=!busy,onClick={note="";observe(true)}){Text("업데이트 다시 확인")}
                     }
@@ -71,15 +94,16 @@ class MainActivity : ComponentActivity() {
                 Text("원본  ${g.source?.versionName ?: "미설치"}     한글판  ${g.modded?.versionName ?: "미설치"}")
                 val available=if(e.unavailable!=null)"확인 중" else e.version
                 Text("설치 모드  ${g.installed?.version ?: if(g.modded==null)"—" else "확인 불가"}     제공  $available")
+                RuntimeReceipt.describe(this@MainActivity,g)?.let{ Text(it,style=MaterialTheme.typography.bodyMedium,color=Color(0xff334566)) }
                 if(e.release!=null && !g.current) Text(e.release.summary,style=MaterialTheme.typography.bodySmall)
                 notices[e.id]?.takeIf{it.isNotBlank()}?.let{Text(it,color=Color(0xff80520A))}
                 if(e.release==null && e.modAsset.isNotEmpty()) Text("기존 내장판 · 신규 지원 검토 중",style=MaterialTheme.typography.bodySmall)
                 if(g.blocked!=null)Text(g.blocked.orEmpty(),color=Color(0xff913821))
                 when {
-                    installed && g.current -> Text("설치됨 · 제공 버전과 일치",color=Color(0xff16705a))
+
                     record?.state=="RUNNING" -> {LinearProgressIndicator(Modifier.fillMaxWidth());Text(record.message)}
                     record?.state=="ERROR" && record.plan==e.identity -> Text(record.message,color=Color(0xff913821))
-                    canContinue -> Text("설치 파일 준비 완료 · 설치 대기",color=Color(0xff3651AA))
+                    canContinue -> Text(if(record?.message=="설치 준비 완료")"설치 파일 준비 완료 · 설치 대기" else record?.message.orEmpty()+" · 이전 설치 파일 보존",color=Color(0xff3651AA))
                     installed && !g.current && g.blocked==null -> Text(g.action+"가 필요합니다.")
                     record?.state=="READY" && !g.current && g.blocked==null -> Text("현재 원본과 모드로 다시 만들어 주세요.")
                     g.current -> Text("제공 버전과 일치",color=Color(0xff16705a))
@@ -93,7 +117,7 @@ class MainActivity : ComponentActivity() {
                     Text(if(canInstall())"설치 계속" else "앱 설치 권한 설정")
                 }
                 if(g.blocked==null){
-                    if(canContinue || g.current) TextButton(enabled=!busy,onClick={begin(g)}){Text("다시 만들기")}
+                    if(canContinue || g.current || record?.state=="ERROR" && g.modded!=null) TextButton(enabled=!busy,onClick={recovery=g}){Text("한글판 복구")}
                     else Button(modifier=Modifier.fillMaxWidth(),enabled=!busy,onClick={begin(g)}){Text(g.action)}
                 }
                 if(g.source!=null) TextButton(enabled=!busy,onClick={
@@ -103,6 +127,31 @@ class MainActivity : ComponentActivity() {
                 if(e.vpnHint.isNotBlank() && g.source!=null)Text(e.vpnHint,style=MaterialTheme.typography.bodySmall)
             }
         }
+    }
+    private fun upgrade(next:PatcherRelease) {
+        if(busy || !foreground)return
+        if(!canInstall()){
+            launchIntent(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:$packageName")))
+            return
+        }
+        busy=true
+        note="패치기 다운로드 및 서명 확인 중"
+        verify=lifecycleScope.launch {
+            try {
+                val apk=withContext(Dispatchers.IO){PatcherUpdate.download(this@MainActivity,next)}
+                note=""
+                if(foreground)openInstaller(apk)
+            }catch(e:Exception){
+                if(e is CancellationException)throw e
+                note=if(e is java.io.IOException)"패치기 다운로드 실패 · 연결과 저장 공간을 확인한 뒤 다시 시도하세요."
+                    else "패치기 검증 실패 · 기존 설치를 유지합니다. 업데이트를 다시 확인하세요."
+            }finally{busy=false}
+        }
+    }
+    private fun openInstaller(file:File){
+        val uri=FileProvider.getUriForFile(this,"$packageName.fileprovider",file)
+        launchIntent(Intent(Intent.ACTION_VIEW).setDataAndType(uri,"application/vnd.android.package-archive")
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
     }
     private fun launchIntent(intent:Intent?) {
         runCatching{startActivity(checkNotNull(intent))}.onFailure{note="열 수 없습니다. 앱과 권한을 확인해 주세요."}
@@ -154,12 +203,16 @@ class MainActivity : ComponentActivity() {
                         legacy=records.isEmpty() && (File(filesDir,"gen2-job.json").exists() || File(filesDir,"patch_status.json").exists())
                         note="업데이트 확인 중"
                         val installed=games.filter{it.source!=null || it.modded!=null}.map{it.entry.id}
+                        val self=async(Dispatchers.IO){PatcherUpdate.check(this@MainActivity,force)}
                         notices=withContext(Dispatchers.IO){
                             val c=this@MainActivity
                             entries.filter{it.id in installed}.associate { e->
                                 e.id to runCatching{ReleaseChannel.refresh(c,e,ReleaseChannel.channel(c,e.id),force)}.getOrElse{"배포 정보 검증 실패"}
                             }
                         }
+                        val (release,explanation)=self.await()
+                        patcher=release
+                        updateNote=explanation
                         note=""
                         continue
                     }
@@ -168,7 +221,7 @@ class MainActivity : ComponentActivity() {
                     auto=null;requestedGame=null
                     busy=false
                     val terminal=records[requested]
-                    if(issued!=null && terminal?.id!=issued)note="작업 상태를 다시 확인해 주세요."
+                    if(issued!=null && terminal?.id!=issued)note=terminal?.message ?: "작업 상태를 다시 확인해 주세요."
                     if(issued!=null && terminal?.id==issued && terminal.eligible(games.find{it.entry.id==terminal.game}) && canInstall()) install(terminal)
                     break
                 }
@@ -197,13 +250,11 @@ class MainActivity : ComponentActivity() {
                 }
                 if(foreground){
                     note=""
-                    val uri=FileProvider.getUriForFile(this@MainActivity,"$packageName.fileprovider",file)
-                    launchIntent(Intent(Intent.ACTION_VIEW).setDataAndType(uri,"application/vnd.android.package-archive")
-                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+                    openInstaller(file)
                 }
             } catch(t:Exception){
                 if(t is CancellationException)throw t
-                note="설치 파일 확인 실패 · 현재 원본으로 다시 만들어 주세요."
+                note="설치 파일 확인 실패 · 기존 게임을 유지합니다. 한글판 복구를 선택하세요."
             } finally { busy=false }
         }
     }

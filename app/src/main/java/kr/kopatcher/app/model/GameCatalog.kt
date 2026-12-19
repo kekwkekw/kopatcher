@@ -25,7 +25,7 @@ data class GameEntry(
     val release:Release?=null, val unavailable:String?=null,
 ) {
     val version get()=release?.version ?: versions.getValue(dllSha)
-    val identity get()=listOf(id,version,modSha,loaderSha,dllSha,targetPackage,targetAppName,"production-v1").joinToString("|")
+    val identity get()=listOf(id,version,modSha,loaderSha,dllSha,targetPackage,targetAppName,release?.moduleId,"production-v2").joinToString("|")
 }
 
 data class InstalledPkgInfo @JvmOverloads constructor(
@@ -66,7 +66,7 @@ data class GameUiState(
         installed == null || installed.version == null -> "내장 모드를 확인할 수 없어 덮어쓰기를 보류했습니다."
         higher(installed.version,entry.version) || (installed.version==entry.version &&
             (installed.sha!=entry.dllSha || (installed.modSha!=null && installed.modSha!=entry.modSha))) ->
-            "이미 더 최신이거나 같은 버전의 다른 모드가 있습니다. 설치기 업데이트를 확인해 주세요."
+            "설치된 모드가 더 최신이거나 같은 버전의 다른 구성입니다. 덮어쓰지 않습니다. 채널을 확인해 주세요."
         else -> null
     }
     val matchesMod get()=installed!=null && installed.sha==entry.dllSha &&
@@ -137,7 +137,7 @@ object GameCatalogLoader {
             GameUiState(
                 entry = entry,
                 source = queryPackage(pm, entry.sourcePackage, includeSignatures = true)?.let {
-                    it.copy(unity=kr.kopatcher.app.engine.UnityVersionReader.detectFromApk(it.sourceApkPath))
+                    it.copy(unity=runCatching{kr.kopatcher.app.engine.UnityVersionReader.detectFromApk(it.sourceApkPath)}.getOrNull())
                 },
                 modded = target, installed = target?.let { BuildStamp.read(java.io.File(it.sourceApkPath),entry) },
                 localSignerSha256 = localCert,

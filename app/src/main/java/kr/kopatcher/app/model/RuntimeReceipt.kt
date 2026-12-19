@@ -1,0 +1,85 @@
+package kr.kopatcher.app.model
+
+import android.content.*
+import android.net.Uri
+import android.os.Binder
+import android.os.Bundle
+import java.text.DateFormat
+import java.util.Date
+
+/** Last initialization, not an indication that the game is still open. */
+data class RuntimeReceipt(val job:String,val version:String,val module:String,val init:String,val cdn:String) {
+    fun state(stamp:BuildStamp?):String = when {
+        stamp?.moduleId==null -> "unsupported"
+        stamp.job!=job -> "pending"
+        stamp.version!=version || stamp.moduleId!=module -> "mismatch"
+        init!="ready" -> "failed"
+        else -> "ready"
+    }
+    companion object {
+        val uuid=Regex("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
+        fun parse(raw:String?):RuntimeReceipt? {
+            if(raw==null || raw.length>150)return null
+            val fields=raw.split('|')
+            if(fields.size!=5)return null
+            val (job,version,module,init,cdn)=fields
+            if(!uuid.matches(job) || !uuid.matches(module) || !version.matches(Regex("[0-9]{1,6}[.][0-9]{1,6}[.][0-9]{1,6}")) ||
+                init !in setOf("ready","failed") || cdn !in setOf("current","local","disabled","pending","deferred"))return null
+            return RuntimeReceipt(job,version,module,init,cdn)
+        }
+        fun describe(ctx:Context,g:GameUiState):String? {
+            val target=g.modded ?: return null
+            if(g.entry.id!="lilyange-r18")return null
+            val s=g.installed
+            if(g.signature!=Signature.MATCH || s==null)return "실행 확인 불가 · 설치 정보와 서명을 확인하세요."
+            if(s.moduleId==null)return "실행 확인 미지원 · 기존 모드는 설치 버전만 표시합니다."
+            val p=ctx.getSharedPreferences("runtime",0)
+            val r=parse(p.getString("receipt",null))
+            if(r==null || r.job!=s.job || target.updated!=p.getLong("updated",-1) || target.versionCode!=p.getLong("code",-1))
+                return "첫 실행 확인 대기 · 게임을 실행한 뒤 돌아오세요."
+            val time=DateFormat.getDateTimeInstance(DateFormat.SHORT,DateFormat.SHORT).format(Date(p.getLong("received",0)))
+            val sync=when(r.cdn){
+                "current"->"최신"
+                "local"->"로컬 사용"
+                "disabled"->"이미지 꺼짐"
+                "deferred"->"동기화 보류"
+                else->"확인 중"
+            }
+            return when(r.state(s)){
+                "mismatch"->"실행 "+r.version+" · 설치본과 불일치\n게임을 완전히 종료하고 재실행하세요. 반복되면 복구하세요."
+                "failed"->"실행 "+r.version+" · 초기화 실패\n재실행 후에도 반복되면 복구하세요."
+                else->"마지막 실행 "+r.version+" · 초기화 완료 · 번역 $sync\n$time"
+            }
+        }
+    }
+}
+
+class RuntimeProvider:ContentProvider(){
+    override fun onCreate()=true
+    override fun call(method:String,arg:String?,extras:Bundle?):Bundle? {
+        if(method!="report-v1" || extras!=null)return null
+        val r=RuntimeReceipt.parse(arg) ?: return null
+        val ctx=context ?: return null
+        val uid=Binder.getCallingUid()
+        val pkg="jp.co.fanzagames.lilyange.mod"
+        if(runCatching{callingPackage}.getOrNull()!=pkg)return null
+        val token=Binder.clearCallingIdentity()
+        try {
+            if(ctx.packageManager.getPackagesForUid(uid)?.singleOrNull()!=pkg)return null
+            val e=GameCatalogLoader.loadBundled(ctx).single{it.id=="lilyange-r18" && it.targetPackage==pkg}
+            val g=GameCatalogLoader.inspectInstalled(ctx,listOf(e)).single()
+            val installed=g.installed ?: return null
+            val target=g.modded ?: return null
+            if(g.signature!=Signature.MATCH || installed.job!=r.job || installed.moduleId==null)return null
+            ctx.getSharedPreferences("runtime",0).edit().putString("receipt",arg)
+                .putLong("received",System.currentTimeMillis()).putLong("updated",target.updated)
+                .putLong("code",target.versionCode).apply()
+            return Bundle.EMPTY
+        } catch(_:Exception) { return null } finally { Binder.restoreCallingIdentity(token) }
+    }
+    override fun getType(uri:Uri):String?=null
+    override fun query(uri:Uri,projection:Array<out String>?,selection:String?,selectionArgs:Array<out String>?,sortOrder:String?):android.database.Cursor?=null
+    override fun insert(uri:Uri,values:ContentValues?):Uri?=null
+    override fun update(uri:Uri,values:ContentValues?,selection:String?,selectionArgs:Array<out String>?)=0
+    override fun delete(uri:Uri,selection:String?,selectionArgs:Array<out String>?)=0
+}

@@ -12,9 +12,9 @@ import java.security.spec.X509EncodedKeySpec
 import java.util.zip.ZipFile
 import javax.net.ssl.HttpsURLConnection
 
-data class Release(val serial:Long, val version:String, val bytes:Long, val sha:String,
+data class Release @JvmOverloads constructor(val serial:Long, val version:String, val bytes:Long, val sha:String,
     val files:Map<String,String>, val expires:Long, val codes:Set<Long>, val unity:String,
-    val minimum:Int, val enabled:Boolean, val summary:String, val channel:String) {
+    val minimum:Int, val enabled:Boolean, val summary:String, val channel:String, val moduleId:String?=null) {
     fun filename(entry:GameEntry)=entry.artifact+"-v"+version+".zip"
     fun issue(source:InstalledPkgInfo?):String? = when {
         !enabled -> "배포가 일시 중단됐습니다."
@@ -29,7 +29,7 @@ object ReleaseChannel {
     private const val repo="kekwkekw/kopatcher"
     private val hosts=setOf("github.com","raw.githubusercontent.com","release-assets.githubusercontent.com","objects.githubusercontent.com")
     private val hex=Regex("[0-9a-f]{64}")
-    private fun get(address:String,max:Long,output:OutputStream) {
+    internal fun get(address:String,max:Long,output:OutputStream) {
         var url=URL(address)
         repeat(5) {
             require(url.protocol=="https" && url.host in hosts && url.port in listOf(-1,443) && url.userInfo==null)
@@ -65,8 +65,8 @@ object ReleaseChannel {
             out.write(buf,0,count)
         }
     }
-    internal fun decode(raw:ByteArray, key:ByteArray, e:GameEntry, channel:String):Release {
-        require(raw.size<=65536 && channel in setOf("stable","beta"))
+    internal fun verified(raw:ByteArray,key:ByteArray):JSONObject {
+        require(raw.size<=65536)
         val envelope=JSONObject(String(raw,Charsets.UTF_8))
         val body=Base64.getDecoder().decode(envelope.getString("payload"))
         val sig=Base64.getDecoder().decode(envelope.getString("signature"))
@@ -74,7 +74,11 @@ object ReleaseChannel {
         verifier.initVerify(KeyFactory.getInstance("RSA").generatePublic(X509EncodedKeySpec(key)))
         verifier.update(body)
         require(verifier.verify(sig))
-        val obj=JSONObject(String(body,Charsets.UTF_8))
+        return JSONObject(String(body,Charsets.UTF_8))
+    }
+    internal fun decode(raw:ByteArray, key:ByteArray, e:GameEntry, channel:String):Release {
+        require(channel in setOf("stable","beta"))
+        val obj=verified(raw,key)
         require(obj.getInt("schema")==1 && obj.getString("edition")==e.id && obj.getString("channel")==channel)
         require(obj.getString("abi")=="arm64-v8a" && obj.getString("loaderSha")==e.loaderSha)
         val issue=obj.getLong("issued")
@@ -87,14 +91,16 @@ object ReleaseChannel {
         require(version.matches(Regex("[0-9]{1,6}[.][0-9]{1,6}[.][0-9]{1,6}")))
         val r=Release(obj.getLong("serial"),version,obj.getLong("bytes"),obj.getString("sha256"),
             files,end,codes,obj.getString("unity"),obj.getInt("minPatcher"),obj.getBoolean("enabled"),
-            obj.getString("summary").take(160),channel)
+            obj.getString("summary").take(160),channel,
+            obj.optString("moduleId").ifEmpty{null})
+        require(r.moduleId==null || RuntimeReceipt.uuid.matches(r.moduleId))
         require(r.serial>0 && r.bytes in 1L..134217728L && hex.matches(r.sha))
         return r
     }
 
     fun channel(ctx:Context,id:String)=ctx.getSharedPreferences("channels",0).getString(id,"stable")!!
     private fun file(ctx:Context,e:GameEntry,channel:String)=File(ctx.filesDir,"feeds/"+e.id+"-"+channel+".json")
-    private fun key(ctx:Context)=ctx.assets.open("release.der").use{it.readBytes()}
+    internal fun key(ctx:Context)=ctx.assets.open("release.der").use{it.readBytes()}
     fun resolve(ctx:Context,e:GameEntry,channel:String):GameEntry {
         val f=file(ctx,e,channel)
         if(!f.exists())return if(e.modAsset.isNotEmpty() && channel=="stable") e
@@ -109,11 +115,19 @@ object ReleaseChannel {
         require(next.expires>System.currentTimeMillis()/1000)
         previous ?: return
         require(next.serial>previous.serial || next==previous)
-        require(higher(next.version,previous.version) || (next.version==previous.version && next.sha==previous.sha))
+        require(higher(next.version,previous.version) || (next.version==previous.version && next.sha==previous.sha && next.moduleId==previous.moduleId))
     }
     @Synchronized fun refresh(ctx:Context,e:GameEntry,channel:String,force:Boolean):String {
         val f=file(ctx,e,channel)
-        val old=if(f.exists())decode(f.readBytes(),key(ctx),e,channel) else null
+        val prefs=ctx.getSharedPreferences("approved-lists",0)
+        val backup=prefs.getString(f.name,null)?.toByteArray()
+        val local=if(f.exists())runCatching{decode(f.readBytes(),key(ctx),e,channel)}.getOrNull() else null
+        val saved=backup?.let{runCatching{decode(it,key(ctx),e,channel)}.getOrNull()}
+        val old=if(saved!=null && (local==null || saved.serial>=local.serial))saved else local
+        if(old!=null && old!=local && backup!=null) {
+            save(f,backup)
+            f.setLastModified(0)
+        }
         val now=System.currentTimeMillis()
         if(!force && old!=null && now-f.lastModified() in 0L until 21600000L && old.expires>now/1000+3600)return ""
         return try {
@@ -122,16 +136,25 @@ object ReleaseChannel {
             val raw=buffer.toByteArray()
             val next=decode(raw,key(ctx),e,channel)
             validateUpdate(old,next)
-            f.parentFile!!.mkdirs()
-            val temp=File(f.path+".part")
-            FileOutputStream(temp).use { it.write(raw);it.fd.sync() }
-            android.system.Os.rename(temp.path,f.path)
+            save(f,raw)
+            prefs.edit().putString(f.name,String(raw,Charsets.UTF_8)).apply()
             ""
         } catch(ex:Exception) {
             if(old==null && e.modAsset.isNotEmpty() && channel=="stable" && ex.message=="HTTP 404") "기존 번들 유지 · 새 판본 검토 중"
-            else if(old!=null) "갱신 확인 실패 · 마지막 검증 정보 사용"
+            else if(old!=null && old.expires<=now/1000) "목록 만료 · 연결을 확인하고 다시 시도하세요."
+            else if(old!=null && ex.message=="HTTP 404") "공개 목록 없음 · 마지막 검증 정보 사용"
+            else if(old!=null && ex is IOException) "연결 실패 · 마지막 검증 정보 사용"
+            else if(old!=null) "새 목록 검증 실패 · 마지막 검증 정보 유지"
             else "배포 목록 확인 실패 · 네트워크 또는 채널을 확인해 주세요."
         }
+    }
+    internal fun save(f:File,raw:ByteArray) {
+        f.parentFile!!.mkdirs()
+        val temp=File(f.path+".part")
+        try {
+            FileOutputStream(temp).use { it.write(raw);it.fd.sync() }
+            android.system.Os.rename(temp.path,f.path)
+        } finally { temp.delete() }
     }
     internal fun checkArchive(file:File,r:Release) {
         require(file.length()==r.bytes && file.inputStream().digest256()==r.sha)
@@ -159,6 +182,7 @@ object ReleaseChannel {
         val cache=File(ctx.filesDir,"packages").apply{mkdirs()}
         val dst=File(cache,r.sha+".zip")
         if(dst.isFile && runCatching{checkArchive(dst,r)}.isSuccess)return dst
+        check(cache.usableSpace>r.bytes+1024*1024){"모드 저장 공간이 부족합니다."}
         val temp=File(dst.path+".part")
         try {
             val url="https://github.com/"+repo+"/releases/download/"+e.artifact+"-v"+r.version+"/"+r.filename(e)
