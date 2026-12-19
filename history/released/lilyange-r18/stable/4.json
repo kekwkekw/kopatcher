@@ -1,0 +1,37 @@
+{
+  "stage": "released",
+  "sourceBase": "843c15527d210ce34972101f1b51a087467fa2a7",
+  "sourceFile": "LilyMod-0.7.1-source.zip",
+  "sourceSha256": "6d15d789737f4c503adfde40187c8d8bf9d1bd7ea9d5944a9779346a6cbcd0c4",
+  "artifact": "LilyMod-Android-ko-v0.7.1.zip",
+  "metadata": {
+    "abi": "arm64-v8a",
+    "bytes": 28944839,
+    "channel": "stable",
+    "edition": "lilyange-r18",
+    "enabled": true,
+    "expires": 1813258569,
+    "files": {
+      "Mods/LilyMod.dll": "ba69ad7dc8c6496a2d065018484254926b3ac62131b63b93371c51da1b2cadaf",
+      "UserData/LilyMod/THIRD_PARTY_LICENSES/NotoSansKR-OFL.txt": "16081ec832fdaed206b77c4841ebec7bec2eed6aadee9f19b832c50a4b0883de",
+      "UserData/LilyMod/cache/fonts/NotoSansKR-Regular.ttf": "9db318b65ee9c575a43e7efd273dbdd1afef26e467eea3e1073a50e1a6595f6d"
+    },
+    "issued": 1797706569,
+    "loaderSha": "e098b943b4f83baf219e9ce330be2aa0bc7c69e019f4968ee362bfb7aaee8506",
+    "minPatcher": 26,
+    "moduleId": "c5f97260-117e-4115-ac8c-f2f5025d27f2",
+    "schema": 1,
+    "serial": 4,
+    "sha256": "e425d2789a3f8727f2ffcda0decb276db47e0b121f68268790496e4d5e29c684",
+    "sourceCodes": [
+      204
+    ],
+    "summary": "홈과 스토리 설정에 번역 탭을 추가하고 여러 줄 대사가 일본어로 돌아가는 문제를 수정했습니다.",
+    "unity": "2021.3.43f1",
+    "version": "0.7.1"
+  },
+  "signed": {
+    "payload": "eyJhYmkiOiJhcm02NC12OGEiLCJieXRlcyI6Mjg5NDQ4MzksImNoYW5uZWwiOiJzdGFibGUiLCJlZGl0aW9uIjoibGlseWFuZ2UtcjE4IiwiZW5hYmxlZCI6dHJ1ZSwiZXhwaXJlcyI6MTgxMzI1ODU2OSwiZmlsZXMiOnsiTW9kcy9MaWx5TW9kLmRsbCI6ImJhNjlhZDdkYzhjNjQ5NmEyZDA2NTAxODQ4NDI1NDkyNmIzYWM2MjEzMWI2M2I5MzM3MWM1MWRhMWIyY2FkYWYiLCJVc2VyRGF0YS9MaWx5TW9kL1RISVJEX1BBUlRZX0xJQ0VOU0VTL05vdG9TYW5zS1ItT0ZMLnR4dCI6IjE2MDgxZWM4MzJmZGFlZDIwNmI3N2M0ODQxZWJlYzdiZWMyZWVkNmFhZGVlOWYxOWI4MzJjNTBhNGIwODgzZGUiLCJVc2VyRGF0YS9MaWx5TW9kL2NhY2hlL2ZvbnRzL05vdG9TYW5zS1ItUmVndWxhci50dGYiOiI5ZGIzMThiNjVlZTljNTc1YTQzZTdlZmQyNzNkYmRkMWFmZWYyNmU0NjdlZWEzZTEwNzNhNTBlMWE2NTk1ZjZkIn0sImlzc3VlZCI6MTc5NzcwNjU2OSwibG9hZGVyU2hhIjoiZTA5OGI5NDNiNGY4M2JhZjIxOWU5Y2UzMzBiZTJhYTBiYzdjNjllMDE5ZjQ5NjhlZTM2MmJmYjdhYWVlODUwNiIsIm1pblBhdGNoZXIiOjI2LCJtb2R1bGVJZCI6ImM1Zjk3MjYwLTExN2UtNDExNS1hYzhjLWYyZjUwMjVkMjdmMiIsInNjaGVtYSI6MSwic2VyaWFsIjo0LCJzaGEyNTYiOiJlNDI1ZDI3ODlhM2Y4NzI3ZjJmZmNkYTBkZWNiMjc2ZGI0N2UwYjEyMWY2ODI2ODc5MDQ5NmU0ZDVlMjljNjg0Iiwic291cmNlQ29kZXMiOlsyMDRdLCJzdW1tYXJ5Ijoi7ZmI6rO8IOyKpO2GoOumrCDshKTsoJXsl5Ag67KI7JetIO2DreydhCDstpTqsIDtlZjqs6Ag7Jes65+sIOykhCDrjIDsgqzqsIAg7J2867O47Ja066GcIOuPjOyVhOqwgOuKlCDrrLjsoJzrpbwg7IiY7KCV7ZaI7Iq164uI64ukLiIsInVuaXR5IjoiMjAyMS4zLjQzZjEiLCJ2ZXJzaW9uIjoiMC43LjEifQ==",
+    "signature": "YstoHLN/CWpuNnsJazRInSH1psF0oMv886nVKqNWqVDfZjSmI7NHC9rRmd+Ual5nKmLI2LL7z1uCIzpX2bn7PIplpKWnvdXLSKig7m5rViLpO+UsKOR4pe1gdnsR6NqSV7gc/Zhb5gH7NnPpu0KBfV/fRUnesbxaUzktrm6uWD1DPT3p3GDylwTPI1CuuOK6YkP4SwgmwVREVE9V1TtB7juTZeS2JQzqSZFpygTHdfSUZU9xCUl6WGopBWhdAO12JYXlQwrY6o5R/fJWPa/fwzGrMYPi+oNXblKFOpBHjNzP9D3LtjgRPM9afHetH4e83v3iE1/MWkdL+tVB2BYr6w91jkzG4JgqcKN+uvHQSpSyGBSPLJVaFoXkzc6AOpCDREsZ/z3M1BBi681owKZ0eN6Ajxu8mDboxnP+W8zAfbbn/z+72P6rAFpwoJe9exS4EVZFYBn3gsXLVQ3bGfM8M/wC7qWVtX2z08yXYBBdi5aCl08Zmgfb5EY18UcM9wmt"
+  }
+}
