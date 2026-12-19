@@ -1,0 +1,100 @@
+{
+  "schemaVersion": 3,
+  "games": [
+    {
+      "id": "girlscreation-r18",
+      "name": "걸즈 크리에이션 R",
+      "edition": "FANZA R18",
+      "modVersion": "GCMod v7.0.3-ko",
+      "sourcePackage": "jp.co.fanzagames.girlscreationr",
+      "targetPackage": "jp.co.fanzagames.girlscreationr.mod",
+      "targetAppName": "걸즈 크리에이션 R",
+      "loaderAsset": "bundled/LemonLoader-v0.7.4-android.4-Android-arm64.zip",
+      "modAsset": "bundled/GCMod-Android-ko-v7.0.3.zip",
+      "removeOtherAbis": true,
+      "vpnHint": "앱별 VPN을 사용한다면 새로 설치한 ‘걸즈 크리에이션 R’ 앱을 VPN 허용 목록에 추가하세요.",
+      "dllPath": "Mods/GCMod/GCMod.dll",
+      "dllSha": "6269dfdcb8d467b093dc5fb33f1fdf10fc91c1f40afbf3bfe7fbab7c911b56fd",
+      "versions": {
+        "6269dfdcb8d467b093dc5fb33f1fdf10fc91c1f40afbf3bfe7fbab7c911b56fd": "7.0.3"
+      },
+      "modSha": "16eb9c283be12f75a2573216dbfc8163548c422bae5c2a406727aa9eeb4a7458",
+      "loaderSha": "e098b943b4f83baf219e9ce330be2aa0bc7c69e019f4968ee362bfb7aaee8506",
+      "sourceCert": "8cc04e6f6a502c097834d231ebd85b6b19a87f789f832bed427c2bb28cbdac75",
+      "artifact": "GCMod-Android-ko",
+      "allowedFiles": [
+        "Mods/GCMod/GCMod.dll",
+        "Mods/GCMod/Utility.dll",
+        "UserData/GCMod.cfg",
+        "UserData/GCMod/THIRD_PARTY_LICENSES/GCMod-LICENSE.txt",
+        "UserData/GCMod/THIRD_PARTY_LICENSES/ResourceHanRounded-OFL.txt",
+        "UserData/GCMod/THIRD_PARTY_LICENSES/gctrans-LICENSE.txt",
+        "UserData/GCMod/rhr-medium-android"
+      ]
+    },
+    {
+      "id": "girlscreation-allages",
+      "name": "걸즈 크리에이션",
+      "edition": "DMM 전연령",
+      "modVersion": "GCMod v7.0.3-ko",
+      "sourcePackage": "com.dmm.dmmgames.girlscreation",
+      "targetPackage": "com.dmm.dmmgames.girlscreation.mod",
+      "targetAppName": "걸즈 크리에이션",
+      "loaderAsset": "bundled/LemonLoader-v0.7.4-android.4-Android-arm64.zip",
+      "modAsset": "bundled/GCMod-Android-ko-v7.0.3.zip",
+      "removeOtherAbis": true,
+      "vpnHint": "앱별 VPN을 사용한다면 새로 설치한 ‘걸즈 크리에이션’ 앱을 VPN 허용 목록에 추가하세요.",
+      "dllPath": "Mods/GCMod/GCMod.dll",
+      "dllSha": "6269dfdcb8d467b093dc5fb33f1fdf10fc91c1f40afbf3bfe7fbab7c911b56fd",
+      "versions": {
+        "6269dfdcb8d467b093dc5fb33f1fdf10fc91c1f40afbf3bfe7fbab7c911b56fd": "7.0.3"
+      },
+      "modSha": "16eb9c283be12f75a2573216dbfc8163548c422bae5c2a406727aa9eeb4a7458",
+      "loaderSha": "e098b943b4f83baf219e9ce330be2aa0bc7c69e019f4968ee362bfb7aaee8506",
+      "sourceCert": "8cc04e6f6a502c097834d231ebd85b6b19a87f789f832bed427c2bb28cbdac75",
+      "artifact": "GCMod-Android-ko",
+      "allowedFiles": [
+        "Mods/GCMod/GCMod.dll",
+        "Mods/GCMod/Utility.dll",
+        "UserData/GCMod.cfg",
+        "UserData/GCMod/THIRD_PARTY_LICENSES/GCMod-LICENSE.txt",
+        "UserData/GCMod/THIRD_PARTY_LICENSES/ResourceHanRounded-OFL.txt",
+        "UserData/GCMod/THIRD_PARTY_LICENSES/gctrans-LICENSE.txt",
+        "UserData/GCMod/rhr-medium-android"
+      ]
+    },
+    {
+      "id": "lilyange-r18",
+      "name": "리리안제",
+      "edition": "FANZA R18",
+      "modVersion": "LilyMod v0.6.3-ko",
+      "sourcePackage": "jp.co.fanzagames.lilyange",
+      "targetPackage": "jp.co.fanzagames.lilyange.mod",
+      "targetAppName": "리리안제",
+      "loaderAsset": "bundled/LemonLoader-v0.7.4-android.4-Android-arm64.zip",
+      "modAsset": "",
+      "removeOtherAbis": true,
+      "vpnHint": "앱별 VPN을 사용한다면 새로 설치한 ‘리리안제’ 앱을 VPN 허용 목록에 추가하세요.",
+      "versions": {
+        "1c05eb9893e189ae4404cbc35869383d34649c75cc839ab8c1129a3884234065": "0.4.0",
+        "5b9515aa34c83323d30ba1844a0f25f27f639f74a1f4a420e1a2d62065032e5f": "0.5.15",
+        "85bcc76fb651f4f43e5cdd5f6107386f8836f5b7bf0d9d750a67d7cde06b6a74": "0.5.16",
+        "e49461292880182e7410c95af24111b4d3fded387aab6ed1783bd242caa5a3b9": "0.6.0",
+        "c09a7ddf019c506410b0b275b161e316b9bba872151d87394909b76d079ed5e8": "0.6.1",
+        "49390903430519e7c472e20e72d984e6c9ae6cd253f549952dc75536da0a7f2d": "0.6.2",
+        "2ae8c751daf7b15130db762198a85d9563e44bceb5f5ec327fb69ec214c2d736": "0.6.3"
+      },
+      "dllPath": "Mods/LilyMod.dll",
+      "dllSha": "2ae8c751daf7b15130db762198a85d9563e44bceb5f5ec327fb69ec214c2d736",
+      "modSha": "f031b37e978d68aa7b16ae6d874df57394fd259d4e1bc7f1e09c208036fb09df",
+      "loaderSha": "e098b943b4f83baf219e9ce330be2aa0bc7c69e019f4968ee362bfb7aaee8506",
+      "sourceCert": "7cf7b6ad4b92f4f7c8001bc2fa8a2796638e1771d40b988d47420c803fb4cd01",
+      "artifact": "LilyMod-Android-ko",
+      "allowedFiles": [
+        "Mods/LilyMod.dll",
+        "UserData/LilyMod/cache/fonts/NotoSansKR-Regular.ttf",
+        "UserData/LilyMod/THIRD_PARTY_LICENSES/NotoSansKR-OFL.txt"
+      ]
+    }
+  ]
+}

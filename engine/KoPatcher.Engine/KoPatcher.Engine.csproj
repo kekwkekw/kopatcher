@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <GeneratePackageOnBuild>false</GeneratePackageOnBuild>
+    <RestoreAdditionalProjectSources>$(RestoreAdditionalProjectSources);https://nuget.samboy.dev/v3/index.json</RestoreAdditionalProjectSources>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="$(Cpp2IlSourceRoot)/Cpp2IL.Core/Cpp2IL.Core.csproj" />
+    <ProjectReference Include="$(InteropSourceRoot)/Il2CppInterop.Generator/Il2CppInterop.Generator.csproj" />
+    <ProjectReference Include="$(PatcherSourceRoot)/src/LemonLoader.Patcher.Core/LemonLoader.Patcher.Core.csproj" />
+    <ProjectReference Include="$(AsmResolverSourceRoot)/src/AsmResolver.DotNet/AsmResolver.DotNet.csproj" />
+  </ItemGroup>
+</Project>

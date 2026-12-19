@@ -1,0 +1,15 @@
+/.gradle/
+/.kotlin/
+**/build/
+**/.cxx/
+/out/
+/local.properties
+/app/src/main/assets/bundled/
+*.jks
+*.p12
+*.pem
+*.dpapi
+*.apk
+*.idsig
+*.zip
+__pycache__/
