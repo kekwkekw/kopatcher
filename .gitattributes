@@ -1,0 +1,5 @@
+channels/** text eol=lf
+*.der binary
+*.kt text eol=lf
+*.py text eol=lf
+*.java text eol=lf
