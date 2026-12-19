@@ -1,0 +1,37 @@
+{
+  "stage": "released",
+  "sourceBase": "1844d91c2c003b1535c0ff3bbab53408447bc722",
+  "sourceFile": "LilyMod-0.6.5-source.zip",
+  "sourceSha256": "b36499c0f3c20fd2bb4070a8513f2431cc1493e0ca06a0b267f7aab218c87f7e",
+  "artifact": "LilyMod-Android-ko-v0.6.5.zip",
+  "metadata": {
+    "abi": "arm64-v8a",
+    "bytes": 15424619,
+    "channel": "stable",
+    "edition": "lilyange-r18",
+    "enabled": true,
+    "expires": 1813204984,
+    "files": {
+      "Mods/LilyMod.dll": "738878aa98e42d2ae8b598a39a15b564504a20b884d62c00501a328db0b2e9fd",
+      "UserData/LilyMod/THIRD_PARTY_LICENSES/NotoSansKR-OFL.txt": "16081ec832fdaed206b77c4841ebec7bec2eed6aadee9f19b832c50a4b0883de",
+      "UserData/LilyMod/cache/fonts/NotoSansKR-Regular.ttf": "9db318b65ee9c575a43e7efd273dbdd1afef26e467eea3e1073a50e1a6595f6d"
+    },
+    "issued": 1797652984,
+    "loaderSha": "e098b943b4f83baf219e9ce330be2aa0bc7c69e019f4968ee362bfb7aaee8506",
+    "minPatcher": 26,
+    "moduleId": "f3685f53-73ca-4b6a-8e44-1e7bf60946aa",
+    "schema": 1,
+    "serial": 2,
+    "sha256": "15c3410b7a66f53981952c12b6d8cccdf8f6f7d5ddd37c0462f5bd35647cd28b",
+    "sourceCodes": [
+      204
+    ],
+    "summary": "실행 버전·초기화·번역 상태 확인 지원. 패치기 2.1.1이 필요합니다.",
+    "unity": "2021.3.43f1",
+    "version": "0.6.5"
+  },
+  "signed": {
+    "payload": "eyJhYmkiOiJhcm02NC12OGEiLCJieXRlcyI6MTU0MjQ2MTksImNoYW5uZWwiOiJzdGFibGUiLCJlZGl0aW9uIjoibGlseWFuZ2UtcjE4IiwiZW5hYmxlZCI6dHJ1ZSwiZXhwaXJlcyI6MTgxMzIwNDk4NCwiZmlsZXMiOnsiTW9kcy9MaWx5TW9kLmRsbCI6IjczODg3OGFhOThlNDJkMmFlOGI1OThhMzlhMTViNTY0NTA0YTIwYjg4NGQ2MmMwMDUwMWEzMjhkYjBiMmU5ZmQiLCJVc2VyRGF0YS9MaWx5TW9kL1RISVJEX1BBUlRZX0xJQ0VOU0VTL05vdG9TYW5zS1ItT0ZMLnR4dCI6IjE2MDgxZWM4MzJmZGFlZDIwNmI3N2M0ODQxZWJlYzdiZWMyZWVkNmFhZGVlOWYxOWI4MzJjNTBhNGIwODgzZGUiLCJVc2VyRGF0YS9MaWx5TW9kL2NhY2hlL2ZvbnRzL05vdG9TYW5zS1ItUmVndWxhci50dGYiOiI5ZGIzMThiNjVlZTljNTc1YTQzZTdlZmQyNzNkYmRkMWFmZWYyNmU0NjdlZWEzZTEwNzNhNTBlMWE2NTk1ZjZkIn0sImlzc3VlZCI6MTc5NzY1Mjk4NCwibG9hZGVyU2hhIjoiZTA5OGI5NDNiNGY4M2JhZjIxOWU5Y2UzMzBiZTJhYTBiYzdjNjllMDE5ZjQ5NjhlZTM2MmJmYjdhYWVlODUwNiIsIm1pblBhdGNoZXIiOjI2LCJtb2R1bGVJZCI6ImYzNjg1ZjUzLTczY2EtNGI2YS04ZTQ0LTFlN2JmNjA5NDZhYSIsInNjaGVtYSI6MSwic2VyaWFsIjoyLCJzaGEyNTYiOiIxNWMzNDEwYjdhNjZmNTM5ODE5NTJjMTJiNmQ4Y2NjZGY4ZjZmN2Q1ZGRkMzdjMDQ2MmY1YmQzNTY0N2NkMjhiIiwic291cmNlQ29kZXMiOlsyMDRdLCJzdW1tYXJ5Ijoi7Iuk7ZaJIOuyhOyghMK37LSI6riw7ZmUwrfrsojsl60g7IOB7YOcIO2ZleyduCDsp4Dsm5AuIO2MqOy5mOq4sCAyLjEuMeydtCDtlYTsmpTtlanri4jri6QuIiwidW5pdHkiOiIyMDIxLjMuNDNmMSIsInZlcnNpb24iOiIwLjYuNSJ9",
+    "signature": "YjdfSGRC2h11oaBpxhpHoue/1AGTcseWRpCDTW7AmSxWMN7u4H1J2n8KVfLrkxhWyWMJ6PC6eUB0pxG8lDBQjv5TMy91M9aWC6qRJFKzZY0VT08cU+OnGP6Dap6xEtfo3mNtSMQ7jk7UcGdkjMbcon/gI5/6Ca4k2EOit4zaZip8EY3DjTMDaHw2ykG+15MoG3LXPLYPanb/s6pC99NCdGtFE9sD38o4E4XARWPcHPA1/5XW5UgdBlgEHmUXrhpp+17AlTGgXSSLsYDRybCnezYMk/PqRgEg0LY/IPaCrM19JeJo1GWGXjApIUDPgmp1+0f/BZRBThRXnZ3gSe1EKBGVeVNfkvyHDGWTVEZ1SutP8Wvq0xfzOBiASwybm+19iEMIE1sAp0ed/9zLPwsAvL2PLCoayvTTVWXRfm/lhrpxhrzB24/STLsrRZ5T4xrdLiPBFHCaL+U8ajIBZGjQ3XJAAmzlmXLzV91eesuRfMkT4uQ/2fdGxWH27VKRfrsI"
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "stage": "released",
+  "sourceBase": "0942d15145b316c272d42b673ceb7bb3faa65ba9",
+  "sourceFile": "KoPatcher-2.1.1-source.zip",
+  "sourceSha256": "3fd8664ac135cf4e51f97e278c43d9f7b23a8f5386dfeb389e2a865f21c91299",
+  "artifact": "KoPatcher-v2.1.1.apk",
+  "metadata": {
+    "bytes": 62514175,
+    "channel": "stable",
+    "code": 26,
+    "enabled": true,
+    "expires": 1813204985,
+    "issued": 1797652985,
+    "package": "kr.kopatcher.app",
+    "schema": 1,
+    "serial": 2,
+    "sha256": "c36bcfa5415527379e63c761f98e359585f56365fe930ccbac6ae232fdb91fb0",
+    "summary": "실제 모드 실행 버전과 번역 상태를 확인하고 한글판을 복구할 수 있습니다.",
+    "type": "patcher",
+    "version": "2.1.1"
+  },
+  "signed": {
+    "payload": "eyJieXRlcyI6NjI1MTQxNzUsImNoYW5uZWwiOiJzdGFibGUiLCJjb2RlIjoyNiwiZW5hYmxlZCI6dHJ1ZSwiZXhwaXJlcyI6MTgxMzIwNDk4NSwiaXNzdWVkIjoxNzk3NjUyOTg1LCJwYWNrYWdlIjoia3Iua29wYXRjaGVyLmFwcCIsInNjaGVtYSI6MSwic2VyaWFsIjoyLCJzaGEyNTYiOiJjMzZiY2ZhNTQxNTUyNzM3OWU2M2M3NjFmOThlMzU5NTg1ZjU2MzY1ZmU5MzBjY2JhYzZhZTIzMmZkYjkxZmIwIiwic3VtbWFyeSI6IuyLpOygnCDrqqjrk5wg7Iuk7ZaJIOuyhOyghOqzvCDrsojsl60g7IOB7YOc66W8IO2ZleyduO2VmOqzoCDtlZzquIDtjJDsnYQg67O16rWs7ZWgIOyImCDsnojsirXri4jri6QuIiwidHlwZSI6InBhdGNoZXIiLCJ2ZXJzaW9uIjoiMi4xLjEifQ==",
+    "signature": "ePfPrzCII+FGkp9t5kgEp5YBqrfDVIgCnUE6cWezBO3br9sDnj/9lZAyqKrVcXqqJclluFIDvZBKfsVhaLyxpM2fmMhyLPkCTe0BupB/wK8SE02S9JQFnA/evavzTskrK0YSVDQtu5uWiFoqS7jj1Iqu45RdmB8JKUMKGaYOw7sj+PxNjsuSm95b3OSNjwZgk6CyId67pZhDs0/HHGppW43AEkVfbilMYeQS87ZZYtgeZ/9pryhmWQQa7mrxRsVYIIjL5G9os1ltlBmnZofgjthgRprB6vHgnnOTyvqsR+n8twSe6wilQbtYU0U4RaxlpY7b+p+T7W47LyslmK+S1L5LIfSGQOYUpPL2yz1VBXprDTj8Vr7B9O6wc5OEa7e4S2L8+o40CIvc7CYEfjA1wyVrM4x3nAqzbkaZzN34P8gu5XD7BdIZNBQszun7shcTRFSa2MrBemw9iLCCpIiDZp0HAmx6LruA6r9xfzNzbTt7iJ9zJitqUtpUsE2LSbkQ"
+  }
+}
