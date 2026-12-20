@@ -1,0 +1,26 @@
+{
+  "stage": "released",
+  "sourceBase": "6cb70cb120a1da7c5430763a41d9d2814b973e58",
+  "sourceFile": "KoPatcher-2.1.2-source.zip",
+  "sourceSha256": "173e8bfb4ae50a81c9d9ffcab343f478d4fef1cc38c8d6a6c0ee550419960da7",
+  "artifact": "KoPatcher-v2.1.2.apk",
+  "metadata": {
+    "bytes": 62546943,
+    "channel": "stable",
+    "code": 27,
+    "enabled": true,
+    "expires": 1813304114,
+    "issued": 1797752114,
+    "package": "kr.kopatcher.app",
+    "schema": 1,
+    "serial": 3,
+    "sha256": "7886dedf37afaf6f78b711009bbf8de772296ff625b08b096424fa7fa336c6dc",
+    "summary": "앱을 새로 열 때 업데이트를 확인합니다. 연결이 느려도 한글판을 바로 실행할 수 있고 설치 취소 후 이어서 진행할 수 있습니다.",
+    "type": "patcher",
+    "version": "2.1.2"
+  },
+  "signed": {
+    "payload": "eyJieXRlcyI6NjI1NDY5NDMsImNoYW5uZWwiOiJzdGFibGUiLCJjb2RlIjoyNywiZW5hYmxlZCI6dHJ1ZSwiZXhwaXJlcyI6MTgxMzMwNDExNCwiaXNzdWVkIjoxNzk3NzUyMTE0LCJwYWNrYWdlIjoia3Iua29wYXRjaGVyLmFwcCIsInNjaGVtYSI6MSwic2VyaWFsIjozLCJzaGEyNTYiOiI3ODg2ZGVkZjM3YWZhZjZmNzhiNzExMDA5YmJmOGRlNzcyMjk2ZmY2MjViMDhiMDk2NDI0ZmE3ZmEzMzZjNmRjIiwic3VtbWFyeSI6IuyVseydhCDsg4jroZwg7Je0IOuVjCDsl4XrjbDsnbTtirjrpbwg7ZmV7J247ZWp64uI64ukLiDsl7DqsrDsnbQg64qQ66Ck64+EIO2VnOq4gO2MkOydhCDrsJTroZwg7Iuk7ZaJ7ZWgIOyImCDsnojqs6Ag7ISk7LmYIOy3qOyGjCDtm4Qg7J207Ja07IScIOynhO2Wie2VoCDsiJgg7J6I7Iq164uI64ukLiIsInR5cGUiOiJwYXRjaGVyIiwidmVyc2lvbiI6IjIuMS4yIn0=",
+    "signature": "L2wHEHLE0ILTBC3mkCeulg66ZfLvwwLXNxCXrn7YeH6zG8yjRc1lUTFkwWpAkCR/mlKMaNPYbIIjdsL1RnIBvbZH9nt/6GGqzfFnnIY1gmdT7m2WKSDC6NGGJRpjH7TKHoMczLyzAFoHK8pvpAlmZ5CWh52OjRofpLGm+W3m5esbGBgzyHSNbyuTvGqaJlQx9W/Tbr3Qov02dXKCLcoBh4FO/OnZhUtWxLpyZHEZt5qWWZTBqQQ9FcOqgC6UyWpEiKAARouH4m8OChWnNPxIyv80/sgqOqT3T8LfLCF33yXF7/Cdpu3xVDN7HMaWJkVC1TKOyUcEXVIZpNuzBuQm/UNONdEKRQ4o7VXFR7J6XujCN6+75FqZpctcJ+hlz9cHUgWbt4exN29z9QWS8fHNwi0yKWiSfR3vDNOfZyZPcPta+a01KlzJ1nsv/siKg6d8rSOg0y1SULbTM5rpPrDkNEc2xPWJNQ8qkBuW7X+X1Og5Vc702zouUCcx2EP1lDyk"
+  }
+}
