@@ -28,6 +28,17 @@ class ReleaseChecks {
         var ready=new Job("id",e.getId(),"READY","ready","",1,100,"dll","sha","title",e.getIdentity(),"stable",110);
         check("모드 업데이트".equals(g.getAction()) && !g.getCurrent() && g.getBlocked()==null,"auxiliary change with same DLL");
         check(ready.eligible(g),"manual resume after cancel");
+        var beta=new Job("id",e.getId(),"READY","ready","",1,100,"dll","sha","title",e.getIdentity(),"beta",110);
+        check(!beta.eligible(g),"channel changed for same ZIP");
+        var withdrawn=new Release(3,r.getVersion(),100,r.getSha(),r.getFiles(),end,Set.of(204L),"unity",24,false,"","stable");
+        check(!ready.eligible(new GameUiState(entry(e.getId(),withdrawn),s,t,"local",old)),"same ZIP withdrawn");
+        check(!ready.eligible(new GameUiState(entry(e.getId(),release(3,r.getVersion(),r.getSha(),1)),s,t,"local",old)),"expired plan");
+        check(!new Job("id",e.getId(),"READY","ready","",1,100,"dll","sha","title",e.getIdentity(),"stable",107).eligible(g),"target changed");
+        check(new PatcherRelease(3,28,"2.1.3","a",100L,end,true,"test").getNewer(),"future patcher");
+        check(!new PatcherRelease(3,28,"2.0.0","a",100L,end,true,"test").getNewer(),"higher code with older label");
+        check(!new PatcherRelease(3,27,"2.1.3","a",100L,end,true,"test").matchesClient(),"same code different label");
+        check(!new PatcherRelease(3,26,"2.1.3","a",100L,end,true,"test").matchesClient(),"older code with higher label");
+        check(!new PatcherRelease(3,28,"2.1.3","a",100L,end,false,"test").getNewer(),"withdrawn future patcher");
         check(!ready.eligible(new GameUiState(entry("girlscreation-r18",r),s,t,"local",old)),"wrong edition");
         check(!ready.eligible(new GameUiState(entry(e.getId(),release(3,"0.6.5","v5",end)),s,t,"local",old)),"superseded");
         check(!ready.eligible(new GameUiState(e,s,t,"other",old)),"local signer");

@@ -5,6 +5,7 @@ import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import android.os.Build
 import kr.kopatcher.app.engine.ApkFinalizer
+import kr.kopatcher.app.engine.UnityVersionReader
 import org.json.JSONObject
 
 data class GameEntry(
@@ -37,6 +38,7 @@ data class InstalledPkgInfo @JvmOverloads constructor(
     val updated: Long,
     val signingCertSha256s: Set<String> = emptySet(),
     val appName: String? = null, val unity:String?=null,
+    val engineInputs:Boolean=true,
 )
 
 data class GameUiState(
@@ -56,21 +58,26 @@ data class GameUiState(
         source == null -> "원본 게임을 먼저 설치해 주세요."
         source.isSplitApk -> "분할 APK는 지원하지 않습니다."
         source.signingCertSha256s!=setOf(entry.sourceCert) -> "원본 게임의 서명을 확인할 수 없습니다."
+        !source.engineInputs -> "원본에 필요한 ARM64 게임 파일이 없습니다. 지원되는 원본을 확인하세요."
         entry.unavailable!=null -> entry.unavailable
         entry.release!=null && entry.release.issue(source)!=null -> entry.release.issue(source)
-        entry.release==null && modded==null -> "현재 판본은 호환 확인 중입니다."
+        entry.release==null -> "승인된 배포 목록을 확인한 뒤 설치할 수 있습니다."
         modded == null -> null
         modded.versionCode > source.versionCode -> "한글판이 더 최신입니다. 원본 게임을 업데이트해 주세요."
         signature == Signature.UNKNOWN -> "서명을 확인하지 못했습니다. 기존 설치기를 유지하고 서명을 다시 확인해 주세요."
         signature == Signature.MISMATCH -> "기존 한글판의 서명이 다릅니다. 처음 사용한 설치기와 키가 필요합니다. 삭제하면 기기 데이터가 사라질 수 있습니다."
         installed == null || installed.version == null -> "내장 모드를 확인할 수 없어 덮어쓰기를 보류했습니다."
+        !ReleaseChannel.versionFormat.matches(installed.version) -> "설치된 모드 버전을 확인할 수 없어 덮어쓰기를 보류했습니다."
+        installed.version==entry.version && installed.moduleId!=null && entry.release.moduleId!=null &&
+            installed.moduleId!=entry.release.moduleId -> "같은 버전의 모듈 정보가 다릅니다. 설치 경로와 채널을 확인하세요."
         higher(installed.version,entry.version) || (installed.version==entry.version &&
             (installed.sha!=entry.dllSha || (installed.modSha!=null && installed.modSha!=entry.modSha))) ->
             "설치된 모드가 더 최신이거나 같은 버전의 다른 구성입니다. 덮어쓰지 않습니다. 채널을 확인해 주세요."
         else -> null
     }
     val matchesMod get()=installed!=null && installed.sha==entry.dllSha &&
-        installed.modSha==entry.modSha && installed.loaderSha==entry.loaderSha && installed.version==entry.version
+        installed.modSha==entry.modSha && installed.loaderSha==entry.loaderSha && installed.version==entry.version &&
+        (entry.release?.moduleId==null || entry.release.moduleId==installed.moduleId)
     val action: String get() = when {
         modded == null -> "한글판 만들기"
         source != null && (source.versionCode > modded.versionCode || installed?.sourceUpdated!=source.updated) -> if(matchesMod)"게임 업데이트" else "게임·모드 업데이트"
@@ -137,7 +144,8 @@ object GameCatalogLoader {
             GameUiState(
                 entry = entry,
                 source = queryPackage(pm, entry.sourcePackage, includeSignatures = true)?.let {
-                    it.copy(unity=runCatching{kr.kopatcher.app.engine.UnityVersionReader.detectFromApk(it.sourceApkPath)}.getOrNull())
+                    it.copy(unity=runCatching{UnityVersionReader.detectFromApk(it.sourceApkPath)}.getOrNull(),
+                        engineInputs=UnityVersionReader.hasEngineInputs(it.sourceApkPath))
                 },
                 modded = target, installed = target?.let { BuildStamp.read(java.io.File(it.sourceApkPath),entry) },
                 localSignerSha256 = localCert,

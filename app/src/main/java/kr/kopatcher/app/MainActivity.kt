@@ -2,6 +2,11 @@ package kr.kopatcher.app
 
 import android.content.Intent
 import android.os.Bundle
+import android.util.Log
+import androidx.activity.viewModels
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import android.net.Uri
 import android.provider.Settings
 import androidx.activity.ComponentActivity
@@ -27,16 +32,22 @@ import java.util.UUID
 class MainActivity : ComponentActivity() {
     private var games by mutableStateOf(emptyList<GameUiState>())
     private var jobs by mutableStateOf(emptyMap<String,Job>())
-    private var notices by mutableStateOf(emptyMap<String,String>())
+    private val feeds:FeedSession by viewModels()
+    private val channels=mutableStateMapOf<String,String>()
+    private var receipts by mutableStateOf(emptyMap<String,String>())
+    private var scan by mutableIntStateOf(0)
     private var busy by mutableStateOf(false)
+    private var jobError by mutableStateOf<String?>(null)
+    private var launchWarning by mutableStateOf<GameUiState?>(null)
+    private val canChange get()=!busy && jobError==null
     private var note by mutableStateOf("")
+    private var progress by mutableStateOf("")
     private var legacy by mutableStateOf(false)
-    private var patcher by mutableStateOf<PatcherRelease?>(null)
-    private var updateNote by mutableStateOf("")
     private var recovery by mutableStateOf<GameUiState?>(null)
     private var auto:String?=null
     private var requestedGame:String?=null
     private var foreground=false
+    private var installAllowed by mutableStateOf(false)
     private var observer:kotlinx.coroutines.Job?=null
     private var verify:kotlinx.coroutines.Job?=null
 
@@ -45,107 +56,219 @@ class MainActivity : ComponentActivity() {
         setContent {
             MaterialTheme(colorScheme=lightColorScheme(primary=Color(0xff3651AA),background=Color(0xffF4F6FB))) {
                 Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background) {
+                    launchWarning?.let { g ->
+                        AlertDialog(onDismissRequest={launchWarning=null},title={Text("설치 출처 확인")},
+                            text={Text("이 기기에서 만든 한글판인지 확인할 수 없습니다. 직접 설치하고 신뢰하는 앱만 실행하세요.")},
+                            confirmButton={TextButton(onClick={
+                                launchWarning=null
+                                if(games.any{it.modded==g.modded})launchIntent(packageManager.getLaunchIntentForPackage(g.entry.targetPackage))
+                            }){Text("실행")}},
+                            dismissButton={TextButton(onClick={launchWarning=null}){Text("취소")}})
+                    }
                     recovery?.let { g->
                         AlertDialog(onDismissRequest={recovery=null},title={Text("한글판 복구")},
                             text={Text("현재 원본과 검증된 모드 "+g.entry.version+"로 한글판을 다시 만듭니다. 손상된 모드 캐시는 다시 받습니다. 원본 게임, 설정과 서명 키는 삭제하지 않습니다. 설치 후 게임을 완전히 종료하고 재실행하세요.")},
-                            confirmButton={TextButton(enabled=!busy,onClick={
+                            confirmButton={TextButton(enabled=canChange,onClick={
                                 recovery=null
-                                games.firstOrNull{it.entry.id==g.entry.id && it.entry.identity==g.entry.identity}?.let{begin(it)}
+                                begin(g)
                             }){Text("복구 시작")}},
                             dismissButton={TextButton(onClick={recovery=null}){Text("취소")}})
                     }
                     Column(Modifier.systemBarsPadding().verticalScroll(rememberScrollState()).padding(20.dp),
                         verticalArrangement=Arrangement.spacedBy(14.dp)) {
                         Text("한국어 패치",style=MaterialTheme.typography.headlineMedium,fontWeight=FontWeight.Bold)
-                        Text("설치기 ${BuildConfig.VERSION_NAME}  ·  게임별 업데이트",color=Color(0xff496187))
-                        val next=patcher
-                        if(next?.newer==true) {
-                            Card(Modifier.fillMaxWidth()){
-                                Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
-                                    Text("패치기 "+next.version+" 업데이트",fontWeight=FontWeight.Bold)
-                                    Text(next.summary)
-                                    Button(enabled=!busy,onClick={upgrade(next)}){Text("패치기 업데이트")}
-                                }
-                            }
-                        } else if(updateNote.isNotBlank()) Text(updateNote,style=MaterialTheme.typography.bodySmall)
-                        else if(next!=null)Text(if(!next.enabled)"패치기 배포 일시 중지" else if(next.code==BuildConfig.VERSION_CODE.toLong())"패치기 최신 버전" else "공개판보다 높은 패치기 사용 중",style=MaterialTheme.typography.bodySmall)
-                        if(note.isNotEmpty()) Text(note,color=Color(0xff913821))
-                        if(games.isEmpty() && note.isEmpty()) Text("설치 정보를 확인하고 있습니다.")
+                        patcherCard()
+                        TextButton(enabled=!busy && games.isNotEmpty(),onClick={
+                            note=""
+                            refreshInstalled(true,"manual")
+                        }){Text("업데이트 다시 확인")}
+                        jobError?.let{
+                            Text(it,color=Color(0xff913821))
+                            OutlinedButton(enabled=!busy,onClick={observe(resume=true)}){Text("설치 상태 다시 확인")}
+                        }
+                        if(progress.isNotEmpty()){
+                            LinearProgressIndicator(Modifier.fillMaxWidth())
+                            Text(progress,color=Color(0xff3651AA))
+                        } else if(note.isNotEmpty()) Text(note,color=Color(0xff913821))
+                        if(games.isEmpty() && note.isEmpty() && jobError==null) Text("설치 정보를 확인하고 있습니다.")
                         games.forEach { gameCard(it) }
                         if(legacy) Text("이전 설치기의 작업 기록을 보관했습니다. 새 설치에는 사용하지 않습니다.")
                         Text("업데이트 후 게임을 한 번 실행하세요. 실행 기록은 기기에만 저장됩니다. 패치기를 지우면 한글판 업데이트에 필요한 서명 키가 사라질 수 있습니다.",
                             style=MaterialTheme.typography.bodySmall)
-                        TextButton(enabled=!busy,onClick={note="";observe(true)}){Text("업데이트 다시 확인")}
                     }
                 }
             }
         }
     }
 
-    @Composable private fun gameCard(g:GameUiState) {
+    private fun key(id:String)=FeedKey(id,channels[id] ?: ReleaseChannel.channel(this,id))
+
+    private fun refreshInstalled(force:Boolean,reason:String){
+        feeds.refresh(this,null,FeedKey.APP,force,reason)
+        games.filter{it.source!=null || it.modded!=null}.forEach {
+            feeds.refresh(this,it.entry,key(it.entry.id),force,reason)
+        }
+    }
+
+    // One local invalidation at expiry. Leaving the screen open never polls the network.
+    @Composable private fun expired(state:FeedState):Boolean {
+        val end=state.app?.until ?: state.entry?.release?.expires ?: return false
+        var due by remember(end,scan){mutableStateOf(state.expired)}
+        LaunchedEffect(end,scan) {
+            while(!state.expired)delay((end*1000-System.currentTimeMillis()).coerceAtLeast(1L))
+            due=true
+        }
+        return due || state.expired
+    }
+
+    @Composable private fun status(state:FeedState,due:Boolean,label:String,retry:()->Unit){
+        val stamp=remember(state.checked){
+            if(state.checked<=0L)"확인 기록 없음"
+            else "마지막 확인 "+SimpleDateFormat("yyyy.MM.dd HH:mm:ss",Locale.KOREA).format(Date(state.checked))
+        }
+        val message=when {
+            state.checking -> "확인 중"
+            state.error.isNotBlank() -> state.error
+            due -> "배포 정보 만료"
+            state.confirmed -> label
+            else -> "확인 대기"
+        }
+        val warning=!state.checking && (state.error.isNotBlank() || due)
+        Text(message+" · "+stamp,style=MaterialTheme.typography.bodySmall,
+            color=if(warning)Color(0xff913821) else Color(0xff496187))
+        if(warning) TextButton(enabled=!busy,onClick=retry){Text("다시 시도")}
+    }
+
+    @Composable private fun patcherCard(){
+        val feed=feeds[FeedKey.APP]
+        val next=feed.app
+        val due=expired(feed)
+        Text("패치기  "+BuildConfig.VERSION_NAME+"     공개  "+(next?.version ?: "—"))
+        val label=when {
+            next==null -> "목록 확인 대기"
+            !next.enabled -> "패치기 배포 일시 중지"
+            next.newer -> "패치기 업데이트 가능"
+            next.code==BuildConfig.VERSION_CODE.toLong() -> "패치기 최신 버전"
+            else -> "공개판보다 높은 패치기 사용 중"
+        }
+        status(feed,due,label){feeds.refresh(this,null,FeedKey.APP,true,"retry")}
+        if(next?.newer==true && !due && feed.confirmed){
+            Card(Modifier.fillMaxWidth()){
+                Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+                    Text("패치기 "+next.version+" 업데이트",fontWeight=FontWeight.Bold)
+                    Text(next.summary)
+                    if(!installAllowed) Text("패치기에서 직접 업데이트하려면 이 앱의 설치 권한이 필요합니다. 설정 후 돌아와 ‘패치기 업데이트’를 누르세요.")
+                    Button(enabled=canChange,onClick={upgrade(next)}){
+                        Text(if(installAllowed)"패치기 업데이트" else "앱 설치 권한 설정")
+                    }
+                }
+            }
+        }
+    }
+
+    private fun selected(base:GameUiState):GameUiState {
+        val feed=feeds[key(base.entry.id)]
+        return base.copy(entry=feed.entry ?: base.entry.copy(unavailable="배포 정보 확인이 필요합니다."))
+    }
+
+    @Composable private fun gameCard(base:GameUiState) {
+        val g=selected(base)
         val e=g.entry
         val record=jobs[e.id]
         val installed=record!=null && g.installed?.job==record.id
-        val channel=ReleaseChannel.channel(this,e.id)
-        val canContinue=record?.eligible(g)==true && record.channel==channel && record.apk(this).isFile
+        val key=key(e.id)
+        val channel=key.channel
+        val feed=feeds[key]
+        val due=expired(feed)
+        val active=g.source!=null || g.modded!=null
+        val ready=jobError==null && !feed.checking && !due && g.blocked==null && e.release?.channel==channel
+        val candidate=record?.takeIf{ready && it.eligible(g) && it.channel==channel}
+        var valid by remember(candidate,scan){mutableStateOf<Boolean?>(null)}
+        LaunchedEffect(candidate,scan,busy){
+            if(candidate!=null && !busy)valid=withContext(Dispatchers.IO){candidate.validFile(this@MainActivity)}
+        }
+        val canContinue=candidate!=null && valid==true
         Card(colors=CardDefaults.cardColors(containerColor=Color.White),modifier=Modifier.fillMaxWidth()){
             Column(Modifier.padding(18.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
                 Text(e.name,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)
-                Text("원본  ${g.source?.versionName ?: "미설치"}     한글판  ${g.modded?.versionName ?: "미설치"}")
-                val available=if(e.unavailable!=null)"확인 중" else e.version
-                Text("설치 모드  ${g.installed?.version ?: if(g.modded==null)"—" else "확인 불가"}     제공  $available")
-                RuntimeReceipt.describe(this@MainActivity,g)?.let{ Text(it,style=MaterialTheme.typography.bodyMedium,color=Color(0xff334566)) }
-                if(e.release!=null && !g.current) Text(e.release.summary,style=MaterialTheme.typography.bodySmall)
-                notices[e.id]?.takeIf{it.isNotBlank()}?.let{Text(it,color=Color(0xff80520A))}
-                if(e.release==null && e.modAsset.isNotEmpty()) Text("기존 내장판 · 신규 지원 검토 중",style=MaterialTheme.typography.bodySmall)
-                if(g.blocked!=null)Text(g.blocked.orEmpty(),color=Color(0xff913821))
-                when {
-
-                    record?.state=="RUNNING" -> {LinearProgressIndicator(Modifier.fillMaxWidth());Text(record.message)}
-                    record?.state=="ERROR" && record.plan==e.identity -> Text(record.message,color=Color(0xff913821))
-                    canContinue -> Text(if(record?.message=="설치 준비 완료")"설치 파일 준비 완료 · 설치 대기" else record?.message.orEmpty()+" · 이전 설치 파일 보존",color=Color(0xff3651AA))
-                    installed && !g.current && g.blocked==null -> Text(g.action+"가 필요합니다.")
-                    record?.state=="READY" && !g.current && g.blocked==null -> Text("현재 원본과 모드로 다시 만들어 주세요.")
-                    g.current -> Text("제공 버전과 일치",color=Color(0xff16705a))
+                Text("원본  "+(g.source?.versionName ?: "미설치")+"     한글판  "+(g.modded?.versionName ?: "미설치"))
+                if(active){
+                    val available=e.release?.version ?: "—"
+                    val label=if(e.release==null || feed.confirmed)"제공" else "이전 확인"
+                    val installedMod=g.installed?.version ?: if(g.modded==null)"—" else "확인 불가"
+                    Text("설치 모드  $installedMod     $label  $available")
+                    receipts[e.id]?.let{Text(it,style=MaterialTheme.typography.bodyMedium,color=Color(0xff334566))}
                 }
                 if(g.modded!=null){
                     OutlinedButton(modifier=Modifier.fillMaxWidth(),onClick={
-                        launchIntent(packageManager.getLaunchIntentForPackage(e.targetPackage))
+                        if(g.signature==Signature.MATCH)launchIntent(packageManager.getLaunchIntentForPackage(e.targetPackage))
+                        else launchWarning=g
                     }){Text("한글판 실행")}
                 }
-                if(canContinue) Button(modifier=Modifier.fillMaxWidth(),enabled=!busy,onClick={install(record!!)}){
-                    Text(if(canInstall())"설치 계속" else "앱 설치 권한 설정")
+                if(active){
+                    status(feed,due,if(g.current)"제공 버전과 일치" else "목록 확인 완료"){
+                        feeds.refresh(this@MainActivity,base.entry,key,true,"retry")
+                    }
+                    if(e.release!=null && !g.current && feed.confirmed && e.release.enabled)
+                        Text(e.release.summary,style=MaterialTheme.typography.bodySmall)
+                    if(e.release==null && e.modAsset.isNotEmpty() && channel=="stable")
+                        Text("기존 내장판 · 신규 지원 검토 중",style=MaterialTheme.typography.bodySmall)
                 }
-                if(g.blocked==null){
-                    if(canContinue || g.current || record?.state=="ERROR" && g.modded!=null) TextButton(enabled=!busy,onClick={recovery=g}){Text("한글판 복구")}
-                    else Button(modifier=Modifier.fillMaxWidth(),enabled=!busy,onClick={begin(g)}){Text(g.action)}
+                if(!active || !feed.checking && g.blocked!=null)
+                    Text(g.blocked.orEmpty(),color=Color(0xff913821))
+                when {
+                    record?.state=="RUNNING" -> {LinearProgressIndicator(Modifier.fillMaxWidth());Text(record.message)}
+                    record?.state=="ERROR" && record.plan==e.identity && record.channel==channel -> Text(record.message,color=Color(0xff913821))
+                    canContinue -> Text(if(candidate.message=="설치 준비 완료")"설치 파일 준비 완료 · 설치 대기" else candidate.message+" · 이전 설치 파일 보존",color=Color(0xff3651AA))
+                    candidate!=null -> Text(if(valid==null)"설치 파일 확인 중" else "설치 파일이 없거나 변경됐습니다. 다시 만들어 주세요.")
+                    installed && !g.current && ready -> Text("설치 후 원본 또는 모드가 변경됐습니다.")
+                    record?.state=="READY" && !installed && ready && !g.current -> Text("현재 원본과 모드로 다시 만들어 주세요.")
                 }
-                if(g.source!=null) TextButton(enabled=!busy,onClick={
-                    getSharedPreferences("channels",0).edit().putString(e.id,if(channel=="stable")"beta" else "stable").commit()
-                    observe(true)
+                if(canContinue && !installAllowed)
+                    Text("설치 파일이 준비됐습니다. 이 앱의 설치 권한을 허용한 뒤 돌아와 ‘설치 계속’을 누르세요.")
+                if(canContinue) Button(modifier=Modifier.fillMaxWidth(),enabled=!busy,onClick={install(candidate)}){
+                    Text(if(installAllowed)"설치 계속" else "앱 설치 권한 설정")
+                }
+                if(ready && record?.state!="RUNNING" && (candidate==null || valid!=null)){
+                    if(g.current && !canContinue)
+                        TextButton(enabled=canChange,onClick={recovery=g}){Text("한글판 복구")}
+                    else if(!canContinue)
+                        Button(modifier=Modifier.fillMaxWidth(),enabled=canChange,onClick={begin(g)}){Text(g.action)}
+                    else if(g.modded!=null)
+                        TextButton(enabled=canChange,onClick={recovery=g}){Text("한글판 다시 만들기")}
+                }
+                if(active) TextButton(enabled=!busy,onClick={
+                    val next=if(channel=="stable")"beta" else "stable"
+                    getSharedPreferences("channels",0).edit().putString(e.id,next).apply()
+                    channels[e.id]=next
+                    feeds.refresh(this@MainActivity,base.entry,FeedKey(e.id,next),true,"channel")
                 }){ Text(if(channel=="stable")"안정 채널 · 시험판 확인" else "시험 채널 · 안정판으로 전환") }
                 if(e.vpnHint.isNotBlank() && g.source!=null)Text(e.vpnHint,style=MaterialTheme.typography.bodySmall)
             }
         }
     }
     private fun upgrade(next:PatcherRelease) {
-        if(busy || !foreground)return
+        if(!canChange || !foreground)return
         if(!canInstall()){
             launchIntent(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:$packageName")))
             return
         }
-        busy=true
-        note="패치기 다운로드 및 서명 확인 중"
-        verify=lifecycleScope.launch {
+        verifyInForeground("패치기 다운로드 및 서명 확인 중") {
             try {
-                val apk=withContext(Dispatchers.IO){PatcherUpdate.download(this@MainActivity,next)}
+                val apk=withContext(Dispatchers.IO){PatcherUpdate.download(this@MainActivity,next,feeds)}
+                val current=feeds[FeedKey.APP]
+                check(current.confirmed && current.app==next && next.newer)
                 note=""
-                if(foreground)openInstaller(apk)
+                if(foreground && verify===coroutineContext[kotlinx.coroutines.Job])openInstaller(apk)
             }catch(e:Exception){
                 if(e is CancellationException)throw e
-                note=if(e is java.io.IOException)"패치기 다운로드 실패 · 연결과 저장 공간을 확인한 뒤 다시 시도하세요."
-                    else "패치기 검증 실패 · 기존 설치를 유지합니다. 업데이트를 다시 확인하세요."
-            }finally{busy=false}
+                ensureActive()
+                note=feeds[FeedKey.APP].patcherChangeNotice(next) ?: when(e){
+                    is PatcherUpdate.StorageException -> "패치기 저장 공간이 부족합니다. 공간을 확보한 뒤 다시 시도하세요."
+                    is java.io.IOException -> "패치기 다운로드 실패 · 연결과 저장 공간을 확인한 뒤 다시 시도하세요."
+                    else -> "패치기 검증 실패 · 기존 설치를 유지합니다. 업데이트를 다시 확인하세요."
+                }
+            }
         }
     }
     private fun openInstaller(file:File){
@@ -156,8 +279,37 @@ class MainActivity : ComponentActivity() {
     private fun launchIntent(intent:Intent?) {
         runCatching{startActivity(checkNotNull(intent))}.onFailure{note="열 수 없습니다. 앱과 권한을 확인해 주세요."}
     }
-    override fun onResume(){ super.onResume();foreground=true;observe() }
-    override fun onPause(){ foreground=false;auto=null;requestedGame=null;observer?.cancel();verify?.cancel();super.onPause() }
+    override fun onResume(){ super.onResume();foreground=true;installAllowed=canInstall();observe(resume=true) }
+    override fun onPause(){
+        foreground=false
+        auto=null
+        requestedGame=null
+        observer?.cancel()
+        progress=""
+        val old=verify
+        verify=null
+        old?.cancel()
+        super.onPause()
+    }
+
+    // A cancelled IO call may finish after returning from settings or starting a new job.
+    private fun verifyInForeground(message:String,block:suspend CoroutineScope.()->Unit){
+        busy=true
+        note=""
+        progress=message
+        val task=lifecycleScope.launch(start=CoroutineStart.LAZY) {
+            try { block() }
+            finally {
+                if(verify===coroutineContext[kotlinx.coroutines.Job]){
+                    verify=null
+                    progress=""
+                    busy=false
+                }
+            }
+        }
+        verify=task
+        task.start()
+    }
 
     private fun inspect():List<GameUiState>{
         val entries=GameCatalogLoader.loadBundled(this).map{ ReleaseChannel.resolve(this,it,ReleaseChannel.channel(this,it.id)) }
@@ -166,7 +318,13 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun begin(g:GameUiState) {
-        if(busy || g.blocked!=null)return
+        if(!canChange || !foreground)return
+        val key=key(g.entry.id)
+        val current=games.find{it.entry.id==g.entry.id}?.let(::selected)
+        if(feeds[key].checking || g!=current || g.blocked!=null || g.entry.release?.channel!=key.channel){
+            note="설치 정보가 변경됐습니다. 확인 후 다시 선택하세요."
+            return
+        }
         val id=UUID.randomUUID().toString()
         busy=true;note="";auto=id;requestedGame=g.entry.id
         try {
@@ -178,84 +336,96 @@ class MainActivity : ComponentActivity() {
         } catch(t:Exception){busy=false;auto=null;note="작업을 시작할 수 없습니다. ${t.message}"}
     }
 
-    private fun observe(force:Boolean=false){
+    private fun observe(resume:Boolean=false){
         observer?.cancel()
         observer=lifecycleScope.launch {
             try {
                 busy=true
-                val entries=GameCatalogLoader.loadBundled(this@MainActivity)
+                val c=this@MainActivity
+                val entries=withContext(Dispatchers.IO){GameCatalogLoader.loadBundled(c)}
                 val issued=auto
                 val requested=requestedGame
                 var wait=0
-                var checked=false
+                var scanned=false
                 while(isActive && foreground){
-                    val (records,alive)=withContext(Dispatchers.IO) {
-                        val c=this@MainActivity
-                        val active=Job.alive(c)
-                        entries.mapNotNull{e->Job.read(c,e.id)?.let{e.id to it}}.toMap() to active
-                    }
-                    if(issued!=null && records[requested]?.id!=issued && !alive && wait++<20){delay(350); continue}
-                    if(!checked || !alive) games=withContext(Dispatchers.IO){inspect()}
-                    jobs=records
-                    if(alive){checked=true;delay(550);continue}
-                    if(issued==null && !checked){
-                        checked=true
-                        legacy=records.isEmpty() && (File(filesDir,"gen2-job.json").exists() || File(filesDir,"patch_status.json").exists())
-                        note="업데이트 확인 중"
-                        val installed=games.filter{it.source!=null || it.modded!=null}.map{it.entry.id}
-                        val self=async(Dispatchers.IO){PatcherUpdate.check(this@MainActivity,force)}
-                        notices=withContext(Dispatchers.IO){
-                            val c=this@MainActivity
-                            entries.filter{it.id in installed}.associate { e->
-                                e.id to runCatching{ReleaseChannel.refresh(c,e,ReleaseChannel.channel(c,e.id),force)}.getOrElse{"배포 정보 검증 실패"}
-                            }
-                        }
-                        val (release,explanation)=self.await()
-                        patcher=release
-                        updateNote=explanation
-                        note=""
+                    val snapshot=withContext(Dispatchers.IO){Job.snapshot(c,entries)}
+                    val (records,alive,error)=snapshot
+                    jobError=error
+                    if(error==null && !scanned && issued!=null && records[requested]?.id!=issued && !alive && wait++<20){
+                        delay(350)
                         continue
                     }
-                    if(records!=withContext(Dispatchers.IO){entries.mapNotNull{e->Job.read(this@MainActivity,e.id)?.let{e.id to it}}.toMap()})continue
-                    jobs=records.mapValues { (_,v)->if(v.state=="RUNNING")v.copy(state="ERROR",message="작업 중단됨 · 다시 시작해 주세요.") else v }
+                    if(!scanned || !alive){
+                        val (local,history)=withContext(Dispatchers.IO){
+                            val list=GameCatalogLoader.inspectInstalled(c,entries)
+                                .sortedByDescending{(if(it.source!=null)4 else 0)+(if(it.modded!=null)2 else 0)}
+                            list to list.mapNotNull{g->RuntimeReceipt.describe(c,g)?.let{g.entry.id to it}}.toMap()
+                        }
+                        games=local
+                        receipts=history
+                        entries.forEach{channels[it.id]=ReleaseChannel.channel(c,it.id)}
+                        scan++
+                        Log.i("KoRefresh","local packages, jobs and receipts read")
+                        if(resume && !scanned)refreshInstalled(false,"resume")
+                        scanned=true
+                    }
+                    jobs=records
+                    if(alive){delay(550);continue}
+                    if(error==null && snapshot!=withContext(Dispatchers.IO){Job.snapshot(c,entries)})continue
+                    legacy=records.isEmpty() && (File(filesDir,"gen2-job.json").exists() || File(filesDir,"patch_status.json").exists())
                     auto=null;requestedGame=null
                     busy=false
                     val terminal=records[requested]
-                    if(issued!=null && terminal?.id!=issued)note=terminal?.message ?: "작업 상태를 다시 확인해 주세요."
-                    if(issued!=null && terminal?.id==issued && terminal.eligible(games.find{it.entry.id==terminal.game}) && canInstall()) install(terminal)
+                    if(error!=null)break
+                    if(issued!=null && terminal?.id!=issued)
+                        note="새 설치 파일을 만들지 못했습니다. 게임 카드에서 작업 상태를 확인하세요."
+                    if(issued!=null && terminal?.id==issued && eligibleNow(terminal) && canInstall()) install(terminal)
                     break
                 }
             }catch(t:Exception){
                 if(t is CancellationException)throw t
-                auto=null;busy=false;note="상태 확인 실패 · ${t.message}"
+                auto=null;requestedGame=null;busy=false;jobError="설치 상태를 확인하지 못했습니다. 다시 시도하세요."
             }
         }
     }
+
+    private fun eligibleNow(job:Job):Boolean {
+        val key=key(job.game)
+        return job.channel==key.channel && !feeds[key].checking &&
+            job.eligible(games.find{it.entry.id==job.game}?.let(::selected))
+    }
+
     private fun canInstall()=packageManager.canRequestPackageInstalls()
     private fun install(job:Job) {
-        if(busy || !foreground)return
+        if(!canChange || !foreground || !eligibleNow(job))return
         if(!canInstall()){
             launchIntent(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:$packageName")))
             return
         }
-        busy=true;note="설치 파일을 확인하고 있습니다."
-        verify=lifecycleScope.launch {
+        verifyInForeground("설치 파일을 확인하고 있습니다.") {
             try {
                 val file=job.apk(this@MainActivity)
                 withContext(Dispatchers.IO){
-                    check(file.inputStream().digest256()==job.apkSha)
-                    val g=inspect().single{it.entry.id==job.game}
-                    check(Job.read(this@MainActivity,job.game)==job && job.channel==ReleaseChannel.channel(this@MainActivity,job.game) && !Job.alive(this@MainActivity) && job.eligible(g))
-                    BuildStamp.verify(this@MainActivity,file,g,job.id)
+                    fun fresh():GameUiState {
+                        val g=inspect().single{it.entry.id==job.game}
+                        check(Job.read(this@MainActivity,job.game)==job && job.channel==ReleaseChannel.channel(this@MainActivity,job.game) && !Job.alive(this@MainActivity) && job.eligible(g))
+                        return g
+                    }
+                    check(job.validFile(this@MainActivity))
+                    BuildStamp.verify(this@MainActivity,file,fresh(),job.id)
+                    fresh()
                 }
-                if(foreground){
+                if(foreground && verify===coroutineContext[kotlinx.coroutines.Job]){
+                    check(eligibleNow(job))
                     note=""
                     openInstaller(file)
                 }
             } catch(t:Exception){
                 if(t is CancellationException)throw t
-                note="설치 파일 확인 실패 · 기존 게임을 유지합니다. 한글판 복구를 선택하세요."
-            } finally { busy=false }
+                ensureActive()
+                note="설치 파일 또는 게임 구성이 변경됐습니다. 업데이트를 확인하고 다시 만들어 주세요."
+                scan++
+            }
         }
     }
 }

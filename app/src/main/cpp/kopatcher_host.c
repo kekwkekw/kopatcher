@@ -62,7 +62,8 @@ Java_kr_kopatcher_app_engine_PatchWorkerService_runCoreClrEngine(
     jstring nativeDirJ,
     jstring requestPathJ,
     jobject classLoader,
-    jint memoryLimitMb
+    jint memoryLimitMb,
+    jboolean translated_arm
 ) {
     (void)thiz;
     const char* managed_dir = (*env)->GetStringUTFChars(env, managedDirJ, NULL);
@@ -214,7 +215,8 @@ Java_kr_kopatcher_app_engine_PatchWorkerService_runCoreClrEngine(
         "System.Globalization.Invariant",
         "System.Globalization.PredefinedCulturesOnly",
         "PINVOKE_OVERRIDE",
-        "HOST_RUNTIME_CONTRACT"
+        "HOST_RUNTIME_CONTRACT",
+        "System.GC.Concurrent"
     };
     const char* values[] = {
         tpa,
@@ -225,16 +227,26 @@ Java_kr_kopatcher_app_engine_PatchWorkerService_runCoreClrEngine(
         "true",
         "true",
         override_addr,
-        contract_addr
+        contract_addr,
+        "false"
     };
 
+    // Limit the workaround for the observed .NET BGC crash to this isolated
+    // worker on native-bridge devices. Leave native ARM64 GC defaults intact.
+    _Static_assert(sizeof(keys) == sizeof(values), "CoreCLR property count");
+    int property_count = (int)(sizeof(keys) / sizeof(keys[0]));
+    if (!translated_arm) {
+        --property_count;
+    } else {
+        __android_log_write(ANDROID_LOG_INFO, "KoPatcherHost", "ARM translation: blocking GC");
+    }
     void* handle = NULL;
     unsigned int domain_id = 0;
     snprintf(entry_assembly, sizeof(entry_assembly), "%s/KoPatcher.Engine.dll", managed_dir);
     int status = coreclr_initialize(
         entry_assembly,
         "KoPatcher",
-        (int)(sizeof(keys) / sizeof(keys[0])),
+        property_count,
         keys,
         values,
         &handle,

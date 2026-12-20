@@ -1,0 +1,26 @@
+--- a/Il2CppInterop.Generator/Passes/Pass16ScanMethodRefs.cs
++++ b/Il2CppInterop.Generator/Passes/Pass16ScanMethodRefs.cs
+@@ -31,6 +31,14 @@
+         context.MethodStartAddresses.AddRange(methods.Where(method => method.FileOffset != 0).Select(method => method.FileOffset));
+         DoPass(context, options, methods);
+         context.MethodStartAddresses.Clear();
++    }
++
++    private static void ScanMethods<T>(T[] methods, bool parallel, Action<T> scan)
++    {
++        if (parallel)
++            methods.AsParallel().ForAll(scan);
++        else
++            Array.ForEach(methods, scan);
+     }
+ 
+     private static void DoPass(RewriteGlobalContext context, GeneratorOptions options,
+@@ -68,7 +76,7 @@
+             context.MethodStartAddresses.Sort();
+ 
+             // Scan xrefs
+-            methods.AsParallel().ForAll(
++            ScanMethods(methods, options.Parallel,
+                 originalTypeMethod =>
+                 {
+                     var address = originalTypeMethod.FileOffset;

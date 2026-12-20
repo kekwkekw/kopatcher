@@ -5,17 +5,70 @@ import android.content.pm.PackageManager
 import android.os.Build
 import kr.kopatcher.app.BuildConfig
 import kr.kopatcher.app.engine.ApkFinalizer
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.io.*
+import java.nio.file.Files
+import java.nio.file.LinkOption
 
 data class PatcherRelease(val serial:Long,val code:Long,val version:String,val sha:String,
     val size:Long,val until:Long,val enabled:Boolean,val summary:String) {
-    val newer get()=enabled && code>BuildConfig.VERSION_CODE && until>System.currentTimeMillis()/1000
+    fun matchesClient()=when {
+        code>BuildConfig.VERSION_CODE -> higher(version,BuildConfig.VERSION_NAME)
+        code<BuildConfig.VERSION_CODE -> higher(BuildConfig.VERSION_NAME,version)
+        else -> version==BuildConfig.VERSION_NAME
+    }
+    val newer get()=enabled && code>BuildConfig.VERSION_CODE && matchesClient() && until>System.currentTimeMillis()/1000
     fun accepts(next:PatcherRelease)=next==this || (next.serial>serial &&
         (next.code>code && higher(next.version,version) ||
          next.code==code && next.version==version && next.sha==sha && next.size==size))
 }
 
 object PatcherUpdate {
+    private val transfer=Mutex()
+    class StorageException : IOException("패치기 저장 공간이 부족합니다. 공간을 확보한 뒤 다시 시도하세요.")
+    @Volatile private var scanned=false
+    private val completed=Regex("KoPatcher-([0-9a-f]{64})[.]apk")
+    private val temporary=Regex("update-[0-9]{1,20}[.]apk")
+
+    @Suppress("DEPRECATION")
+    private fun installedSigner(ctx:Context):String {
+        val certs=ctx.packageManager.getPackageInfo(ctx.packageName,PackageManager.GET_SIGNATURES).signatures
+        return ApkFinalizer.sha256Hex(requireNotNull(certs?.singleOrNull()).toByteArray())
+    }
+
+    // Own transfer before inspecting files. Only final, verified APKs ever reach
+    // FileProvider. A newer APK may still be open in Android's installer.
+    @Suppress("DEPRECATION")
+    private fun cleanOnce(ctx:Context) {
+        if(scanned)return
+        scanned=true
+        val dir=File(ctx.cacheDir,"output")
+        if(Files.isSymbolicLink(dir.toPath()))return
+        val prefs=ctx.getSharedPreferences("patcher-update",0)
+        val partial=runCatching{prefs.getString("temporary",null)}.getOrNull()
+        if(partial!=null && temporary.matches(partial)){
+            val file=File(dir,partial)
+            if(!file.exists() || (Files.isRegularFile(file.toPath(),LinkOption.NOFOLLOW_LINKS) && file.delete()))
+                prefs.edit().remove("temporary").apply()
+        }
+        val signer by lazy{installedSigner(ctx)}
+        for(file in dir.listFiles().orEmpty())runCatching {
+            val match=completed.matchEntire(file.name) ?: return@runCatching
+            if(!Files.isRegularFile(file.toPath(),LinkOption.NOFOLLOW_LINKS))return@runCatching
+            if(file.length() !in 1..200000000L)return@runCatching
+            val info=ctx.packageManager.getPackageArchiveInfo(file.path,0) ?: return@runCatching
+            val code=if(Build.VERSION.SDK_INT>=28)info.longVersionCode else info.versionCode.toLong()
+            if(info.packageName!=ctx.packageName || code !in 1L..BuildConfig.VERSION_CODE.toLong())return@runCatching
+            if(file.inputStream().digest256()==match.groupValues[1] &&
+                ApkFinalizer(ctx).getApkSignerCertSha256(file)==signer)file.delete()
+        }
+    }
     private const val url="https://raw.githubusercontent.com/kekwkekw/kopatcher/main/channels/patcher/stable.json"
     private fun decode(ctx:Context,raw:ByteArray):PatcherRelease {
         val d=ReleaseChannel.verified(raw,ReleaseChannel.key(ctx))
@@ -26,52 +79,94 @@ object PatcherUpdate {
             d.getString("sha256"),d.getLong("bytes"),d.getLong("expires"),d.getBoolean("enabled"),
             d.getString("summary").take(150))
         require(r.serial>0 && r.code>0 && r.size in 1..200000000L && issue<=System.currentTimeMillis()/1000+3600 &&
-            r.until-issue in 1L..31536000L && r.version.matches(Regex("[0-9]{1,6}[.][0-9]{1,6}[.][0-9]{1,6}")) &&
-            r.sha.matches(Regex("[0-9a-f]{64}")))
+            r.until-issue in 1L..31536000L && ReleaseChannel.versionFormat.matches(r.version) &&
+            r.sha.matches(Regex("[0-9a-f]{64}")) && r.matchesClient())
         return r
     }
-    @Synchronized fun check(ctx:Context,force:Boolean):Pair<PatcherRelease?,String>{
+    internal fun cached(ctx:Context):FeedState {
         val p=ctx.getSharedPreferences("patcher-update",0)
-        val prior=p.getString("approved",null)?.let{runCatching{decode(ctx,it.toByteArray())}.getOrNull()}
-        val now=System.currentTimeMillis()
-        val active=prior?.takeIf{it.until>now/1000}
-        if(!force && now-p.getLong("checked",0) in 0L until 21600000L && active!=null)return active to ""
+        val prior=runCatching{p.getString("approved",null)?.let{decode(ctx,it.toByteArray())}}.getOrNull()
+        val checked=if(prior==null)0L else runCatching{p.getLong("checked",0)}.getOrDefault(0L)
+        return FeedState(app=prior,checked=checked)
+    }
+
+    internal fun refresh(ctx:Context):FeedState {
+        // Do not hold up the first listing or re-read large APKs on every resume.
+        if(!scanned){
+            val app=ctx.applicationContext
+            CoroutineScope(Dispatchers.IO).launch{transfer.withLock{runCatching{cleanOnce(app)}}}
+        }
+        val prior=cached(ctx)
         return try {
             val buf=ByteArrayOutputStream()
-            ReleaseChannel.get(url+"?v="+now,65536,buf)
+            ReleaseChannel.get(url+"?v="+System.currentTimeMillis(),65536,buf,metadata=true)
             val result=decode(ctx,buf.toByteArray())
-            require(result.until>now/1000 && (prior==null || prior.accepts(result)))
-            p.edit().putLong("checked",now).putString("approved",buf.toString("UTF-8")).apply()
-            result to ""
+            val checked=System.currentTimeMillis()
+            require(result.until>checked/1000 && (prior.app==null || prior.app.accepts(result)))
+            val saved=ctx.getSharedPreferences("patcher-update",0).edit().putLong("checked",checked)
+                .putString("approved",buf.toString("UTF-8")).commit()
+            if(!saved)return FeedState(app=result,error="패치기 목록 저장 실패 · 저장 공간을 확인하세요.")
+            FeedState(app=result,checked=checked)
         }catch(e:Exception){
-            val message=when {
-                e.message=="HTTP 404" -> "패치기 공개 목록 대기 중"
-                e is IOException -> "패치기 업데이트 확인 실패 · 연결을 확인하세요."
-                else -> "패치기 목록 검증 실패 · 설치를 보류했습니다."
-            }
-            null to message
+            prior.copy(error=when {
+                e.message=="HTTP 404" -> "패치기 공개 목록 없음"
+                e is java.net.SocketTimeoutException -> "패치기 목록 응답 시간 초과"
+                e is IOException -> "패치기 연결 실패"
+                else -> "패치기 목록 검증 실패"
+            })
         }
     }
     @Suppress("DEPRECATION")
-    fun download(ctx:Context,r:PatcherRelease):File {
-        require(r.newer && check(ctx,true).first==r){"배포 정보가 변경됐거나 연결할 수 없습니다. 다시 확인하세요."}
+    suspend fun download(ctx:Context,r:PatcherRelease,session:FeedSession):File=transfer.withLock {
+        // A cancelled Activity can still be blocked inside a socket read. Only the current
+        // owner may touch the output and it must check cancellation before publishing it.
+        val owner=currentCoroutineContext()
+        owner.ensureActive()
+        runCatching{cleanOnce(ctx)}
+        owner.ensureActive()
+        val approved=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main.immediate) {
+            session.refresh(ctx,null,FeedKey.APP,true,"install")?.await()
+        }
+        require(r.newer && approved?.confirmed==true && approved.app==r){"배포 정보가 변경됐거나 연결할 수 없습니다. 다시 확인하세요."}
         val dir=File(ctx.cacheDir,"output").apply{mkdirs()}
-        require(dir.usableSpace>r.size+8388608){"패치기 저장 공간을 확보하세요."}
+        if(Files.isSymbolicLink(dir.toPath()))throw IOException("잘못된 캐시 경로")
         val dst=File(dir,"KoPatcher-"+r.sha+".apk")
-        val file=File.createTempFile("update-",".apk",dir)
-        try {
-            val address="https://github.com/kekwkekw/kopatcher/releases/download/kopatcher-v"+r.version+"/KoPatcher-v"+r.version+".apk"
-            FileOutputStream(file).use{ReleaseChannel.get(address,r.size,it);it.fd.sync()}
-            require(file.length()==r.size && file.inputStream().digest256()==r.sha)
+        fun correctBytes(file:File)=file.isFile && file.length()==r.size && file.inputStream().digest256()==r.sha
+        fun verify(file:File) {
+            owner.ensureActive()
             val pm=ctx.packageManager
             val apk=requireNotNull(pm.getPackageArchiveInfo(file.path,0))
             val code=if(Build.VERSION.SDK_INT>=28)apk.longVersionCode else apk.versionCode.toLong()
             require(apk.packageName==ctx.packageName && code==r.code && apk.versionName==r.version)
-            val certs=pm.getPackageInfo(ctx.packageName,PackageManager.GET_SIGNATURES).signatures
-            val expected=ApkFinalizer.sha256Hex(requireNotNull(certs?.singleOrNull()).toByteArray())
-            require(ApkFinalizer(ctx).getApkSignerCertSha256(file)==expected && r.newer)
+            val expected=installedSigner(ctx)
+            require(ApkFinalizer(ctx).getApkSignerCertSha256(file)==expected && r.newer && cached(ctx).app==r)
+            owner.ensureActive()
+        }
+        if(runCatching{correctBytes(dst)}.getOrDefault(false)){
+            verify(dst)
+            return@withLock dst
+        }
+        owner.ensureActive()
+        val required=r.size+8388608L
+        if(dir.usableSpace<=required)throw StorageException()
+        val prefs=ctx.getSharedPreferences("patcher-update",0)
+        var partial:File?=null
+        try {
+            val file=File.createTempFile("update-",".apk",dir).also{partial=it}
+            // Never infer ownership of an arbitrary, incomplete APK from its name.
+            if(!prefs.edit().putString("temporary",file.name).commit())throw IOException("임시 파일 정보 저장 실패")
+            val address="https://github.com/kekwkekw/kopatcher/releases/download/kopatcher-v"+r.version+"/KoPatcher-v"+r.version+".apk"
+            FileOutputStream(file).use{ReleaseChannel.get(address,r.size,it,checkActive={owner.ensureActive()});it.fd.sync()}
+            owner.ensureActive()
+            require(correctBytes(file))
+            verify(file)
             android.system.Os.rename(file.path,dst.path)
-            return dst
-        }finally{file.delete()}
+            dst
+        }catch(e:IOException){
+            if(dir.usableSpace<=required-(partial?.length() ?: 0L))throw StorageException()
+            throw e
+        }finally{
+            partial?.let{if(it.delete() || !it.exists())prefs.edit().remove("temporary").apply()}
+        }
     }
 }

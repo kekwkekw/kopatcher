@@ -10,6 +10,13 @@ object UnityVersionReader {
     private val versionRegex = Regex("[1-9][0-9]*\\.[0-9]+\\.[0-9]+(?:[abfp][0-9]+)?")
     private val candidateFiles = listOf("globalgamemanagers", "mainData", "data.unity3d")
 
+    fun hasEngineInputs(apkPath:String):Boolean = runCatching {
+        ZipFile(apkPath).use { zip ->
+            listOf("lib/arm64-v8a/libil2cpp.so","assets/bin/Data/Managed/Metadata/global-metadata.dat")
+                .all { (zip.getEntry(it)?.size ?: 0L)>0L }
+        }
+    }.getOrDefault(false)
+
     fun detectFromApk(apkPath: String): String? {
         ZipFile(apkPath).use { zip ->
             for (name in candidateFiles) {

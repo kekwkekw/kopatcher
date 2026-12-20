@@ -39,7 +39,7 @@ data class RuntimeReceipt(val job:String,val version:String,val module:String,va
                 return "첫 실행 확인 대기 · 게임을 실행한 뒤 돌아오세요."
             val time=DateFormat.getDateTimeInstance(DateFormat.SHORT,DateFormat.SHORT).format(Date(p.getLong("received",0)))
             val sync=when(r.cdn){
-                "current"->"최신"
+                "current"->"동기화 완료"
                 "local"->"로컬 사용"
                 "disabled"->"이미지 꺼짐"
                 "deferred"->"동기화 보류"

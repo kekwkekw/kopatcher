@@ -1,6 +1,7 @@
 package kr.kopatcher.app.engine
 
 import android.app.ActivityManager
+import android.app.Application
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -11,6 +12,7 @@ import android.content.Intent
 import android.os.Build
 import android.os.IBinder
 import android.os.Process
+import android.os.SystemClock
 import kr.kopatcher.app.BuildConfig
 import kr.kopatcher.app.MainActivity
 import kr.kopatcher.app.R
@@ -30,6 +32,7 @@ class PatchWorkerService : Service() {
         requestPath: String,
         classLoader: ClassLoader,
         memoryLimitMb: Int,
+        translatedArm: Boolean,
     ): Int
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -47,8 +50,9 @@ class PatchWorkerService : Service() {
         thread(name="KoPatcherWorker") {
           try {
             Job.lock(this).use { channel ->
-              val lock=channel.tryLock() ?: return@thread
-              lock.use {
+              // The UI may be reading records for this very start. Wait for its brief
+              // snapshot instead of silently dropping the user's request.
+              channel.lock().use {
                 if(!id.matches(Regex("[a-f0-9-]{36}")) || !gameId.matches(Regex("[a-zA-Z0-9_-]+")))return@thread
                 val job=Job(id,gameId,"RUNNING","Start","설치 파일 준비 중",System.currentTimeMillis(),
                     intent.getLongExtra("updated",-1),intent.getStringExtra("dll") ?: "",
@@ -76,19 +80,19 @@ class PatchWorkerService : Service() {
         val watching=AtomicBoolean(true)
         var watcher:Thread?=null
         fun finishWatching(){
-            watching.set(false)
+            synchronized(watching){watching.set(false)}
             watcher?.join()
         }
         val previous=Job.read(this,gameId)
         try {
-                job.save(this)
+                job.save(this,previous)
                 val base=GameCatalogLoader.loadBundled(this).single{it.id==gameId}
                 require(job.channel in listOf("stable","beta"))
                 val entry=ReleaseChannel.resolve(this,base,job.channel)
                 check(entry.identity==job.plan){"모드 구성이 변경되었습니다. 다시 확인해 주세요."}
                 check(job.appName==entry.targetAppName){"앱 이름이 바뀌었습니다. 다시 만들어 주세요."}
-                fun inspect()=GameCatalogLoader.inspectInstalled(this,listOf(entry)).single().also {
-                    check(ReleaseChannel.resolve(this,base,job.channel).identity==job.plan && (it.modded?.updated ?: -1L)==job.targetUpdated){"설치 상태가 변경되었습니다."}
+                fun inspect()=GameCatalogLoader.inspectInstalled(this,listOf(ReleaseChannel.resolve(this,base,job.channel))).single().also {
+                    check(it.entry.identity==job.plan && (it.modded?.updated ?: -1L)==job.targetUpdated){"설치 상태가 변경되었습니다."}
                     check(it.blocked==null){it.blocked.orEmpty()}
                     check(it.source?.updated==job.sourceUpdated && entry.dllSha==job.dll){"원본 또는 모드가 바뀌었습니다. 다시 시도해 주세요."}
                 }
@@ -101,17 +105,18 @@ class PatchWorkerService : Service() {
                 val targetPackage=entry.targetPackage
                 val targetAppName=entry.targetAppName
                 val removeOtherAbis=entry.removeOtherAbis
-                jobDir.deleteRecursively()
+                job.discardWork(this)
                 check(jobDir.mkdirs())
                 signedApk.parentFile!!.mkdirs()
                 // Keep the prior output until the replacement has passed verification.
-                check(baseFilesDir.usableSpace>File(sourceApkPath).length()*3+384L*1024*1024){"저장 공간을 확보한 뒤 다시 시도해 주세요."}
+                JobDiagnostics.requireSpace(baseFilesDir.usableSpace,File(sourceApkPath).length())
                 val managedDir=prepareManagedRuntime()
                 val cacheDir=File(baseFilesDir,"cache").apply{mkdirs()}
                 val unityCacheDir=File(cacheDir,"unity-libs").apply{mkdirs()}
+                UnityDownloadWatch.discardInterrupted(unityCacheDir)
                 val loaderZip=bundle(entry.loaderAsset,entry.loaderSha,File(cacheDir,"loader-"+entry.loaderSha+".zip"))
                 val modZip=if(entry.release!=null){
-                    job.copy(stage="Download",message="모드 "+entry.version+" 다운로드 및 검증 중").save(this)
+                    job.copy(stage="Download",message="모드 "+entry.version+" 다운로드 및 검증 중").save(this,previous)
                     updateNotification("모드 다운로드 및 검증 중")
                     ReleaseChannel.fetch(this,entry)
                 }else bundle(entry.modAsset,entry.modSha,File(cacheDir,"mod-"+entry.modSha+".zip"))
@@ -138,14 +143,31 @@ class PatchWorkerService : Service() {
                 val stageFile = File(jobDir, "stage.txt")
                 watcher=thread(isDaemon = true, name = "StageWatcher") {
                     var lastStage = ""
+                    val guard=if(runCatching{isEngineProcess()}.getOrDefault(false))UnityDownloadWatch(unityCacheDir) else null
+                    fun stage()=runCatching{stageFile.readText().trim()}.getOrNull()
                     while (watching.get()) {
                         if (stageFile.isFile) {
-                            val s = runCatching { stageFile.readText().trim() }.getOrDefault("")
+                            val s = stage().orEmpty()
                             if (s.isNotEmpty() && s != lastStage) {
-                                lastStage = s
                                 val label = stageToKorean(s)
-                                job.copy(stage=s,message=label).save(this@PatchWorkerService)
-                                updateNotification("$gameName: $label")
+                                // A failed progress write (e.g. ENOSPC) must not kill the worker.
+                                if(runCatching{job.copy(stage=s,message=label).save(this@PatchWorkerService,previous)}.isSuccess){
+                                    lastStage=s
+                                    updateNotification("$gameName: $label")
+                                }
+                            }
+                            if(guard!=null && s==UnityDownloadWatch.STAGE)synchronized(watching){
+                                if(watching.get())guard.poll(SystemClock.uptimeMillis(),::stage,{stalled->
+                                    val mark=if(stalled)job.copy(stage=UnityDownloadWatch.TIMED_OUT,message=UnityDownloadWatch.MESSAGE)
+                                             else job.copy(stage=s,message=stageToKorean(s))
+                                    runCatching{mark.save(this@PatchWorkerService,previous)}
+                                }){
+                                    // The managed call has no body cancellation token. Only terminate
+                                    // this isolated worker, never the UI or an unrelated process.
+                                    stopForeground(STOP_FOREGROUND_REMOVE)
+                                    stopSelf()
+                                    Process.killProcess(Process.myPid())
+                                }
                             }
                         }
                         try {
@@ -164,6 +186,9 @@ class PatchWorkerService : Service() {
                     requestFile.canonicalPath,
                     classLoader,
                     memLimitMb,
+                    // The bundled CoreCLR only ships for ARM64. Some Android
+                    // virtual devices run it via an x86 native bridge.
+                    Build.SUPPORTED_ABIS.any { it == "x86_64" || it == "x86" },
                 )
                 finishWatching()
 
@@ -192,7 +217,7 @@ class PatchWorkerService : Service() {
                     error(errDetail.ifBlank { "패치 엔진 실패 (code=$exitCode)" })
                 }
 
-                job.copy(stage="SignApk",message="7/7 · 서명과 설치 파일 확인 중").save(this)
+                job.copy(stage="SignApk",message="7/7 · 서명과 설치 파일 확인 중").save(this,previous)
                 updateNotification("$gameName: APK 정렬 및 서명 중...")
                 val finalizerNotes = ApkFinalizer(this).finalizeAndSign(
                     unsignedApk = unsignedApk,
@@ -207,32 +232,28 @@ class PatchWorkerService : Service() {
 
                 BuildStamp.verify(this,signedApk,inspect(),job.id)
                 val sha=signedApk.inputStream().digest256()
+                inspect()
                 job.copy(state="READY",stage="Ready",message="설치 준비 완료",apkSha=sha).save(this)
                 if(previous!=null && previous.id!=job.id)runCatching{previous.apk(this).delete()}
         } catch(t:Throwable) {
             finishWatching()
-            signedApk.delete()
             runCatching { logOut.appendText(t.stackTraceToString()) }
-            val detail=t.message.orEmpty()
-            val message=when {
-                detail.contains("공간") || detail.contains("ENOSPC") -> "저장 공간 부족 · 여유 공간을 확보한 후 다시 시도하세요."
-                detail.startsWith("모드 다운로드") -> "모드 다운로드 또는 검증 실패 · 연결을 확인하고 업데이트를 다시 확인하세요."
-                detail.contains("서명") -> "서명 확인 실패 · 앱을 삭제하지 말고 기존 패치기와 키를 확인하세요."
-                detail.contains("바뀌") || detail.contains("변경") -> "설치 구성이 변경됐습니다. 업데이트를 다시 확인하세요."
-                else -> "한글판 생성 실패 · 기존 설치는 유지됩니다. 원본과 배포 정보를 다시 확인하세요."
+            val stage=runCatching{File(jobDir,"stage.txt").readText().trim()}.getOrNull()
+            val message=JobDiagnostics.message(stage,t.toString())
+            job.finishFailure(this,previous,message){
+                GameCatalogLoader.loadBundled(this).single{it.id==gameId}
             }
-            if(previous?.state=="READY" && previous.apk(this).isFile && previous.plan==job.plan)
-                previous.copy(message=message).save(this)
-            else job.copy(state="ERROR",stage="Failed",message=message).save(this)
-        } finally { jobDir.deleteRecursively() }
+        } finally { job.discardWork(this) }
     }
 
     private fun bundle(name:String,hash:String,file:File):File {
         if(file.isFile && file.inputStream().digest256()==hash)return file
         val temp=File(file.path+".part")
-        assets.open(name).use { input->temp.outputStream().use {input.copyTo(it)} }
-        check(temp.inputStream().digest256()==hash){"내장 파일 손상 · 설치기를 다시 받아 주세요."}
-        android.system.Os.rename(temp.path,file.path)
+        try {
+            assets.open(name).use { input->temp.outputStream().use {input.copyTo(it)} }
+            check(temp.inputStream().digest256()==hash){"내장 파일 손상 · 설치기를 다시 받아 주세요."}
+            android.system.Os.rename(temp.path,file.path)
+        }finally{temp.delete()}
         return file
     }
 
@@ -255,6 +276,13 @@ class PatchWorkerService : Service() {
         return base
     }
 
+    private fun isEngineProcess():Boolean {
+        val name=if(Build.VERSION.SDK_INT>=28) Application.getProcessName()
+            else getSystemService(ActivityManager::class.java).runningAppProcesses
+                ?.firstOrNull{it.pid==Process.myPid()}?.processName
+        return name==packageName+":engine"
+    }
+
     private fun computeMemoryLimitMb(): Int {
         val am = getSystemService(ActivityManager::class.java)
         val memInfo = ActivityManager.MemoryInfo()
@@ -270,8 +298,8 @@ class PatchWorkerService : Service() {
     private fun stageToKorean(stage: String): String = when (stage) {
         "ExtractIl2Cpp" -> "1/7 · 원본 게임 바이너리 추출 중..."
         "DownloadUnityLibs" -> "2/7 · Unity 라이브러리 확인/다운로드 중..."
-        "Cpp2IL" -> "3/7 · 게임 구조 분석 중 (Cpp2IL, 약 30~60초)..."
-        "Il2CppInterop" -> "4/7 · 모드 인터페이스 생성 중 (약 30~90초)..."
+        "Cpp2IL" -> "3/7 · 게임 구조 분석 중 · 기기에 따라 몇 분 걸릴 수 있습니다."
+        "Il2CppInterop" -> "4/7 · 모드 인터페이스 생성 중 · 기기에 따라 몇 분 걸릴 수 있습니다."
         "ExtractMod" -> "5/7 · 한국어 패치 준비 중..."
         "PatchApk" -> "6/7 · APK 패치 주입 중..."
         else -> "$stage 진행 중..."
@@ -302,7 +330,8 @@ class PatchWorkerService : Service() {
 
     private fun updateNotification(text: String) {
         val nm = getSystemService(NotificationManager::class.java)
-        nm.notify(NOTIF_ID, buildNotification(text))
+        // Progress is still available in the app if notifications are denied.
+        try { nm.notify(NOTIF_ID, buildNotification(text)) }catch(_:SecurityException){}
     }
 
     companion object {

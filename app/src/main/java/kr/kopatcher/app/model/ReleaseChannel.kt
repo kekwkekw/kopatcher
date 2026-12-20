@@ -6,6 +6,8 @@ import kr.kopatcher.app.BuildConfig
 import org.json.JSONObject
 import java.io.*
 import java.net.URL
+import java.net.SocketTimeoutException
+import android.os.SystemClock
 import java.security.KeyFactory
 import java.security.Signature
 import java.security.spec.X509EncodedKeySpec
@@ -20,7 +22,10 @@ data class Release @JvmOverloads constructor(val serial:Long, val version:String
         !enabled -> "배포가 일시 중단됐습니다."
         expires<=System.currentTimeMillis()/1000 -> "배포 정보가 만료됐습니다. 다시 확인해 주세요."
         minimum>BuildConfig.VERSION_CODE -> "이 모드를 적용하려면 패치기 업데이트가 필요합니다."
-        source!=null && (source.versionCode !in codes || source.unity!=unity) -> "현재 원본 게임의 호환성을 확인하고 있습니다."
+        source!=null && codes.isNotEmpty() && source.versionCode<codes.min() ->
+            "호환되는 원본이 필요합니다. 원본 게임을 업데이트한 뒤 이 화면으로 돌아오세요."
+        source!=null && (source.versionCode !in codes || source.unity!=unity) ->
+            "현재 원본은 호환 확인 전입니다. 기존 한글판을 유지하고 나중에 업데이트를 확인하세요."
         else -> null
     }
 }
@@ -29,15 +34,23 @@ object ReleaseChannel {
     private const val repo="kekwkekw/kopatcher"
     private val hosts=setOf("github.com","raw.githubusercontent.com","release-assets.githubusercontent.com","objects.githubusercontent.com")
     private val hex=Regex("[0-9a-f]{64}")
-    internal fun get(address:String,max:Long,output:OutputStream) {
+    internal val versionFormat=Regex("(?:0|[1-9][0-9]{0,5})(?:[.](?:0|[1-9][0-9]{0,5})){2}")
+    internal fun get(address:String,max:Long,output:OutputStream,metadata:Boolean=false,checkActive:()->Unit={}) {
+        val deadline=if(metadata)SystemClock.elapsedRealtime()+10_000 else Long.MAX_VALUE
+        fun timeout(limit:Int):Int {
+            val remaining=deadline-SystemClock.elapsedRealtime()
+            if(remaining<=0)throw SocketTimeoutException()
+            return minOf(remaining,limit.toLong()).toInt()
+        }
         var url=URL(address)
         repeat(5) {
+            checkActive()
             require(url.protocol=="https" && url.host in hosts && url.port in listOf(-1,443) && url.userInfo==null)
             val c=url.openConnection() as HttpsURLConnection
             try {
                 c.instanceFollowRedirects=false
-                c.connectTimeout=12000
-                c.readTimeout=30000
+                c.connectTimeout=if(metadata)timeout(4000) else 12000
+                c.readTimeout=if(metadata)timeout(6000) else 30000
                 c.useCaches=false
                 c.setRequestProperty("User-Agent","KoPatcher/"+BuildConfig.VERSION_NAME)
                 c.setRequestProperty("Accept-Encoding","identity")
@@ -47,18 +60,35 @@ object ReleaseChannel {
                 } else {
                     if(code!=200)throw IOException("HTTP "+code)
                     require(c.contentLengthLong<=max)
-                    c.inputStream.use { copyLimited(it,output,max) }
+                    c.inputStream.use { stream ->
+                        if(!metadata)copyLimited(stream,output,max,checkActive)
+                        else {
+                            val buf=ByteArray(8192)
+                            var count=0L
+                            while(true) {
+                                timeout(6000)
+                                val n=stream.read(buf)
+                                timeout(6000)
+                                if(n<0)break
+                                count+=n
+                                require(count<=max)
+                                output.write(buf,0,n)
+                            }
+                        }
+                    }
                     return
                 }
             } finally { c.disconnect() }
         }
         error("다운로드 경로 확인 실패")
     }
-    private fun copyLimited(input:InputStream,out:OutputStream,max:Long) {
+    private fun copyLimited(input:InputStream,out:OutputStream,max:Long,checkActive:()->Unit={}) {
         val buf=ByteArray(65536)
         var total=0L
         while(true) {
+            checkActive()
             val count=input.read(buf)
+            checkActive()
             if(count<0)break
             total+=count
             require(total<=max)
@@ -88,7 +118,7 @@ object ReleaseChannel {
         require(files.keys==e.allowed && files.values.all(hex::matches))
         val codes=obj.getJSONArray("sourceCodes").let { a->(0 until a.length()).map { a.getLong(it) }.toSet() }
         val version=obj.getString("version")
-        require(version.matches(Regex("[0-9]{1,6}[.][0-9]{1,6}[.][0-9]{1,6}")))
+        require(versionFormat.matches(version))
         val r=Release(obj.getLong("serial"),version,obj.getLong("bytes"),obj.getString("sha256"),
             files,end,codes,obj.getString("unity"),obj.getInt("minPatcher"),obj.getBoolean("enabled"),
             obj.getString("summary").take(160),channel,
@@ -98,54 +128,86 @@ object ReleaseChannel {
         return r
     }
 
-    fun channel(ctx:Context,id:String)=ctx.getSharedPreferences("channels",0).getString(id,"stable")!!
+    fun channel(ctx:Context,id:String):String {
+        val saved=runCatching{ctx.getSharedPreferences("channels",0).getString(id,"stable")}.getOrNull()
+        return if(saved=="beta")"beta" else "stable"
+    }
     private fun file(ctx:Context,e:GameEntry,channel:String)=File(ctx.filesDir,"feeds/"+e.id+"-"+channel+".json")
     internal fun key(ctx:Context)=ctx.assets.open("release.der").use{it.readBytes()}
-    fun resolve(ctx:Context,e:GameEntry,channel:String):GameEntry {
-        val f=file(ctx,e,channel)
-        if(!f.exists())return if(e.modAsset.isNotEmpty() && channel=="stable") e
-            else e.copy(unavailable="배포 정보 확인이 필요합니다.")
-        return runCatching {
-            val r=decode(f.readBytes(),key(ctx),e,channel)
-            val dll=r.files.getValue(e.dllPath)
-            e.copy(release=r,modSha=r.sha,dllSha=dll)
-        }.getOrElse {e.copy(unavailable="저장된 배포 정보 검증 실패")}
-    }
+    fun resolve(ctx:Context,e:GameEntry,channel:String)=cached(ctx,e,channel).entry!!
     internal fun validateUpdate(previous:Release?, next:Release) {
         require(next.expires>System.currentTimeMillis()/1000)
         previous ?: return
         require(next.serial>previous.serial || next==previous)
-        require(higher(next.version,previous.version) || (next.version==previous.version && next.sha==previous.sha && next.moduleId==previous.moduleId))
+        require(higher(next.version,previous.version) || (next.version==previous.version &&
+            next.sha==previous.sha && next.moduleId==previous.moduleId && next.bytes==previous.bytes &&
+            next.files==previous.files))
     }
-    @Synchronized fun refresh(ctx:Context,e:GameEntry,channel:String,force:Boolean):String {
+
+    // The worker reads the same file from a second process. A newer signed backup is
+    // authoritative after a failed rename, even before the next network request.
+    private data class Snapshot(val state:FeedState,val restore:ByteArray?)
+    private fun snapshot(ctx:Context,e:GameEntry,channel:String):Snapshot {
+        require(channel=="stable" || channel=="beta")
         val f=file(ctx,e,channel)
         val prefs=ctx.getSharedPreferences("approved-lists",0)
-        val backup=prefs.getString(f.name,null)?.toByteArray()
-        val local=if(f.exists())runCatching{decode(f.readBytes(),key(ctx),e,channel)}.getOrNull() else null
-        val saved=backup?.let{runCatching{decode(it,key(ctx),e,channel)}.getOrNull()}
-        val old=if(saved!=null && (local==null || saved.serial>=local.serial))saved else local
-        if(old!=null && old!=local && backup!=null) {
-            save(f,backup)
-            f.setLastModified(0)
+        val backup=runCatching{prefs.getString(f.name,null)?.takeIf{it.length<=65536}?.toByteArray()}.getOrNull()
+        val raw=if(f.isFile && f.length()<=65536)runCatching{f.readBytes()}.getOrNull() else null
+        val local=raw?.let{runCatching{decode(it,key(ctx),e,channel)}.getOrNull()}
+        val saved=if(raw.contentEquals(backup))local else backup?.let{runCatching{decode(it,key(ctx),e,channel)}.getOrNull()}
+        val r=if(saved!=null && (local==null || saved.serial>=local.serial))saved else local
+        if(r==null){
+            val entry=when {
+                f.exists() || backup!=null -> e.copy(unavailable="저장된 배포 정보 검증 실패")
+                e.modAsset.isNotEmpty() && channel=="stable" -> e
+                else -> e.copy(unavailable="배포 정보 확인이 필요합니다.")
+            }
+            return Snapshot(FeedState(entry=entry),null)
         }
-        val now=System.currentTimeMillis()
-        if(!force && old!=null && now-f.lastModified() in 0L until 21600000L && old.expires>now/1000+3600)return ""
+        val repair=if(r!=local)backup else null
+        val checked=if(r==saved)runCatching{prefs.getLong(f.name+".checked",if(repair==null)f.lastModified() else 0L)}
+            .getOrDefault(0L) else f.lastModified()
+        val entry=e.copy(release=r,modSha=r.sha,dllSha=r.files.getValue(e.dllPath),
+            unavailable=if(repair!=null)"배포 목록 복구가 필요합니다. 다시 확인하세요." else null)
+        return Snapshot(FeedState(entry=entry,checked=checked),repair)
+    }
+    fun cached(ctx:Context,e:GameEntry,channel:String)=snapshot(ctx,e,channel).state
+
+    internal fun refresh(ctx:Context,e:GameEntry,channel:String):FeedState {
+        val f=file(ctx,e,channel)
+        val prefs=ctx.getSharedPreferences("approved-lists",0)
+        val prior=snapshot(ctx,e,channel)
+        val old=prior.state.entry?.release
+        var writing=false
         return try {
+            prior.restore?.let {
+                writing=true
+                save(f,it)
+                f.setLastModified(prior.state.checked)
+                writing=false
+            }
             val buffer=ByteArrayOutputStream()
-            get("https://raw.githubusercontent.com/"+repo+"/main/channels/"+channel+"/"+e.id+".json?v="+now,65536,buffer)
+            get("https://raw.githubusercontent.com/"+repo+"/main/channels/"+channel+"/"+e.id+".json?v="+System.currentTimeMillis(),65536,buffer,metadata=true)
             val raw=buffer.toByteArray()
             val next=decode(raw,key(ctx),e,channel)
             validateUpdate(old,next)
+            // Write the signed high-water mark before replacing the worker file. Never
+            // authorize an older plan if a withdrawal arrived and storage then failed.
+            writing=true
+            val saved=prefs.edit().putString(f.name,String(raw,Charsets.UTF_8))
+                .putLong(f.name+".checked",System.currentTimeMillis()).commit()
             save(f,raw)
-            prefs.edit().putString(f.name,String(raw,Charsets.UTF_8)).apply()
-            ""
+            val approved=cached(ctx,e,channel)
+            if(saved)approved else approved.copy(error="목록 백업 실패 · 저장 공간을 확인하세요.")
         } catch(ex:Exception) {
-            if(old==null && e.modAsset.isNotEmpty() && channel=="stable" && ex.message=="HTTP 404") "기존 번들 유지 · 새 판본 검토 중"
-            else if(old!=null && old.expires<=now/1000) "목록 만료 · 연결을 확인하고 다시 시도하세요."
-            else if(old!=null && ex.message=="HTTP 404") "공개 목록 없음 · 마지막 검증 정보 사용"
-            else if(old!=null && ex is IOException) "연결 실패 · 마지막 검증 정보 사용"
-            else if(old!=null) "새 목록 검증 실패 · 마지막 검증 정보 유지"
-            else "배포 목록 확인 실패 · 네트워크 또는 채널을 확인해 주세요."
+            val reason=when {
+                writing -> "목록 저장 실패 · 저장 공간을 확인하세요."
+                ex.message=="HTTP 404" -> "공개 목록 없음"
+                ex is SocketTimeoutException -> "목록 응답 시간 초과"
+                ex is IOException -> "목록 연결 실패"
+                else -> "새 목록 검증 실패"
+            }
+            cached(ctx,e,channel).copy(error=reason)
         }
     }
     internal fun save(f:File,raw:ByteArray) {
