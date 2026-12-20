@@ -7,6 +7,7 @@ from cryptography.hazmat.primitives.asymmetric import rsa, padding
 ROOT=Path(__file__).resolve().parents[1]
 ASSETS=ROOT/'app/src/main/assets'
 PUBLIC=ASSETS/'release.der'
+DEFAULT_FEED_DAYS=365
 def digest(b):return hashlib.sha256(b).hexdigest()
 def signing_key(create=False):
     import win32crypt
@@ -83,7 +84,7 @@ if __name__=='__main__':
         p.add_argument('--module-id',help='Runtime assembly MVID in UUID format')
         p.add_argument('--feeds',type=Path,default=ROOT/'channels')
         p.add_argument('--minimum',type=int,default=24)
-        p.add_argument('--days',type=int,default=180)
+        p.add_argument('--days',type=int,default=DEFAULT_FEED_DAYS)
         p.add_argument('--withdraw',action='store_true')
         args=p.parse_args()
         if not 1<=args.days<=365:p.error('days must be 1..365')

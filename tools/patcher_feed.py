@@ -1,7 +1,7 @@
 """Prepare a signed APK notice offline. Does not upload the APK or notice."""
 import argparse,base64,json,time,re
 from pathlib import Path
-from publish import signing_key,digest,hashes,padding,ROOT
+from publish import signing_key,digest,hashes,padding,ROOT,DEFAULT_FEED_DAYS
 
 def sign(a):
     version=a.version
@@ -36,7 +36,7 @@ if __name__=='__main__':
     p.add_argument('--version',required=True)
     p.add_argument('--code',type=int,required=True)
     p.add_argument('--summary',required=True)
-    p.add_argument('--days',type=int,default=180)
+    p.add_argument('--days',type=int,default=DEFAULT_FEED_DAYS)
     p.add_argument('--feeds',type=Path,default=ROOT/'channels')
     p.add_argument('--withdraw',action='store_true')
     a=p.parse_args()
