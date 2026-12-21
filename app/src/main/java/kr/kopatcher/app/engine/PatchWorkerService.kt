@@ -89,14 +89,16 @@ class PatchWorkerService : Service() {
                 val base=GameCatalogLoader.loadBundled(this).single{it.id==gameId}
                 require(job.channel in listOf("stable","beta"))
                 val entry=ReleaseChannel.resolve(this,base,job.channel)
-                check(entry.identity==job.plan){"모드 구성이 변경되었습니다. 다시 확인해 주세요."}
                 check(job.appName==entry.targetAppName){"앱 이름이 바뀌었습니다. 다시 만들어 주세요."}
-                fun inspect()=GameCatalogLoader.inspectInstalled(this,listOf(ReleaseChannel.resolve(this,base,job.channel))).single().also {
-                    check(it.entry.identity==job.plan && (it.modded?.updated ?: -1L)==job.targetUpdated){"설치 상태가 변경되었습니다."}
-                    check(it.blocked==null){it.blocked.orEmpty()}
-                    check(it.source?.updated==job.sourceUpdated && entry.dllSha==job.dll){"원본 또는 모드가 바뀌었습니다. 다시 시도해 주세요."}
+                fun inspect(selected:GameEntry):GameUiState {
+                    check(selected.identity==job.plan && selected.dllSha==job.dll){"모드 구성이 변경되었습니다. 다시 확인해 주세요."}
+                    val state=GameCatalogLoader.inspectInstalled(this,listOf(selected)).single()
+                    check((state.modded?.updated ?: -1L)==job.targetUpdated){"설치 상태가 변경되었습니다."}
+                    check(state.blocked==null){state.blocked.orEmpty()}
+                    check(state.source?.updated==job.sourceUpdated){"원본 또는 모드가 바뀌었습니다. 다시 시도해 주세요."}
+                    return state
                 }
-                val game=inspect()
+                val game=inspect(entry)
                 logOut.writeText("Job ${job.id} · $gameId\n")
                 val source=checkNotNull(game.source)
                 val gameName=entry.name
@@ -121,7 +123,7 @@ class PatchWorkerService : Service() {
                     ReleaseChannel.fetch(this,entry)
                 }else bundle(entry.modAsset,entry.modSha,File(cacheDir,"mod-"+entry.modSha+".zip"))
                 val canonicalSourceApk = File(sourceApkPath).canonicalPath
-                val unityVersion = UnityVersionReader.detectFromApk(canonicalSourceApk)
+                val unityVersion = source.unity
                     ?: error("원본 APK에서 Unity 버전을 감지할 수 없습니다.")
 
                 val unsignedApk = File(jobDir, "unsigned.apk")
@@ -230,9 +232,12 @@ class PatchWorkerService : Service() {
                     logOut.appendText("\n=== FINALIZER ===\n${finalizerNotes.joinToString("\n")}\n")
                 }
 
-                BuildStamp.verify(this,signedApk,inspect(),job.id)
+                // Verify the produced file against the inputs we used, then refresh the
+                // selected release and installed packages once before publishing READY.
+                BuildStamp.verify(this,signedApk,game,job.id)
                 val sha=signedApk.inputStream().digest256()
-                inspect()
+                val latest=inspect(ReleaseChannel.resolve(this,base,job.channel))
+                check(latest.source?.versionCode==source.versionCode){"원본 버전이 변경되었습니다."}
                 job.copy(state="READY",stage="Ready",message="설치 준비 완료",apkSha=sha).save(this)
                 if(previous!=null && previous.id!=job.id)runCatching{previous.apk(this).delete()}
         } catch(t:Throwable) {

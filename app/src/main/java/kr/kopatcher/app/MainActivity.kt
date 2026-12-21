@@ -185,7 +185,11 @@ class MainActivity : ComponentActivity() {
         val candidate=record?.takeIf{ready && it.eligible(g) && it.channel==channel}
         var valid by remember(candidate,scan){mutableStateOf<Boolean?>(null)}
         LaunchedEffect(candidate,scan,busy){
-            if(candidate!=null && !busy)valid=withContext(Dispatchers.IO){candidate.validFile(this@MainActivity)}
+            // Only the handoff to the installer needs the full APK digest.
+                if(candidate!=null && !busy)valid=withContext(Dispatchers.IO){
+                    val file=candidate.apk(this@MainActivity)
+                    file.isFile && file.length()>0
+                }
         }
         val canContinue=candidate!=null && valid==true
         Card(colors=CardDefaults.cardColors(containerColor=Color.White),modifier=Modifier.fillMaxWidth()){
@@ -195,7 +199,11 @@ class MainActivity : ComponentActivity() {
                 if(active){
                     val available=e.release?.version ?: "—"
                     val label=if(e.release==null || feed.confirmed)"제공" else "이전 확인"
-                    val installedMod=g.installed?.version ?: if(g.modded==null)"—" else "확인 불가"
+                    val installedMod=when {
+                        g.installed?.legacyGCMod==true -> "GCMod "+g.installed.version
+                        g.modded==null -> "—"
+                        else -> g.installed?.version ?: "확인 불가"
+                    }
                     Text("설치 모드  $installedMod     $label  $available")
                     receipts[e.id]?.let{Text(it,style=MaterialTheme.typography.bodyMedium,color=Color(0xff334566))}
                 }
@@ -215,12 +223,14 @@ class MainActivity : ComponentActivity() {
                         Text("기존 내장판 · 신규 지원 검토 중",style=MaterialTheme.typography.bodySmall)
                 }
                 if(!active || !feed.checking && g.blocked!=null)
-                    Text(g.blocked.orEmpty(),color=Color(0xff913821))
+                    Text(if(channel=="beta" && feed.error=="공개 목록 없음" && e.release==null)
+                        "공개된 시험판이 없습니다. 아래에서 안정판으로 전환하세요."
+                    else g.blocked.orEmpty(),color=Color(0xff913821))
                 when {
                     record?.state=="RUNNING" -> {LinearProgressIndicator(Modifier.fillMaxWidth());Text(record.message)}
                     record?.state=="ERROR" && record.plan==e.identity && record.channel==channel -> Text(record.message,color=Color(0xff913821))
                     canContinue -> Text(if(candidate.message=="설치 준비 완료")"설치 파일 준비 완료 · 설치 대기" else candidate.message+" · 이전 설치 파일 보존",color=Color(0xff3651AA))
-                    candidate!=null -> Text(if(valid==null)"설치 파일 확인 중" else "설치 파일이 없거나 변경됐습니다. 다시 만들어 주세요.")
+                    candidate!=null -> Text(if(valid==null)"설치 파일 확인 중" else "설치 파일이 없습니다. 다시 만들어 주세요.")
                     installed && !g.current && ready -> Text("설치 후 원본 또는 모드가 변경됐습니다.")
                     record?.state=="READY" && !installed && ready && !g.current -> Text("현재 원본과 모드로 다시 만들어 주세요.")
                 }
@@ -242,7 +252,7 @@ class MainActivity : ComponentActivity() {
                     getSharedPreferences("channels",0).edit().putString(e.id,next).apply()
                     channels[e.id]=next
                     feeds.refresh(this@MainActivity,base.entry,FeedKey(e.id,next),true,"channel")
-                }){ Text(if(channel=="stable")"안정 채널 · 시험판 확인" else "시험 채널 · 안정판으로 전환") }
+                }){ Text(if(channel=="stable")"안정 채널 · 시험판으로 전환" else "시험 채널 · 안정판으로 전환") }
                 if(e.vpnHint.isNotBlank() && g.source!=null)Text(e.vpnHint,style=MaterialTheme.typography.bodySmall)
             }
         }
@@ -311,10 +321,10 @@ class MainActivity : ComponentActivity() {
         task.start()
     }
 
-    private fun inspect():List<GameUiState>{
-        val entries=GameCatalogLoader.loadBundled(this).map{ ReleaseChannel.resolve(this,it,ReleaseChannel.channel(this,it.id)) }
-        return GameCatalogLoader.inspectInstalled(this,entries)
-            .sortedByDescending{(if(it.source!=null)4 else 0)+(if(it.modded!=null)2 else 0)}
+    private fun inspect(id:String):GameUiState {
+        val base=GameCatalogLoader.loadBundled(this).single { it.id==id }
+        val entry=ReleaseChannel.resolve(this,base,ReleaseChannel.channel(this,id))
+        return GameCatalogLoader.inspectInstalled(this,listOf(entry)).single()
     }
 
     private fun begin(g:GameUiState) {
@@ -405,15 +415,15 @@ class MainActivity : ComponentActivity() {
         verifyInForeground("설치 파일을 확인하고 있습니다.") {
             try {
                 val file=job.apk(this@MainActivity)
+                val selectedGame=selected(games.single{it.entry.id==job.game})
                 withContext(Dispatchers.IO){
-                    fun fresh():GameUiState {
-                        val g=inspect().single{it.entry.id==job.game}
-                        check(Job.read(this@MainActivity,job.game)==job && job.channel==ReleaseChannel.channel(this@MainActivity,job.game) && !Job.alive(this@MainActivity) && job.eligible(g))
-                        return g
-                    }
                     check(job.validFile(this@MainActivity))
-                    BuildStamp.verify(this@MainActivity,file,fresh(),job.id)
-                    fresh()
+                    BuildStamp.verify(this@MainActivity,file,selectedGame,job.id)
+                    // After the expensive file checks, re-read only this game's live state.
+                    val current=inspect(job.game)
+                    check(Job.read(this@MainActivity,job.game)==job &&
+                        job.channel==ReleaseChannel.channel(this@MainActivity,job.game) &&
+                        !Job.alive(this@MainActivity) && job.eligible(current))
                 }
                 if(foreground && verify===coroutineContext[kotlinx.coroutines.Job]){
                     check(eligibleNow(job))

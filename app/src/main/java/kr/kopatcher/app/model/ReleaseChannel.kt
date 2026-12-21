@@ -167,16 +167,19 @@ object ReleaseChannel {
         val repair=if(r!=local)backup else null
         val checked=if(r==saved)runCatching{prefs.getLong(f.name+".checked",if(repair==null)f.lastModified() else 0L)}
             .getOrDefault(0L) else f.lastModified()
-        val entry=e.copy(release=r,modSha=r.sha,dllSha=r.files.getValue(e.dllPath),
-            unavailable=if(repair!=null)"배포 목록 복구가 필요합니다. 다시 확인하세요." else null)
-        return Snapshot(FeedState(entry=entry,checked=checked),repair)
+        return Snapshot(approved(e,r,checked,repair!=null),repair)
     }
+    private fun approved(e:GameEntry,r:Release,checked:Long,repair:Boolean=false)=FeedState(
+        entry=e.copy(release=r,modSha=r.sha,dllSha=r.files.getValue(e.dllPath),
+            unavailable=if(repair)"배포 목록 복구가 필요합니다. 다시 확인하세요." else null),
+        checked=checked)
     fun cached(ctx:Context,e:GameEntry,channel:String)=snapshot(ctx,e,channel).state
 
-    internal fun refresh(ctx:Context,e:GameEntry,channel:String):FeedState {
+    internal fun refresh(ctx:Context,e:GameEntry,channel:String,onCached:(FeedState)->Unit={}):FeedState {
         val f=file(ctx,e,channel)
         val prefs=ctx.getSharedPreferences("approved-lists",0)
         val prior=snapshot(ctx,e,channel)
+        onCached(prior.state)
         val old=prior.state.entry?.release
         var writing=false
         return try {
@@ -194,11 +197,13 @@ object ReleaseChannel {
             // Write the signed high-water mark before replacing the worker file. Never
             // authorize an older plan if a withdrawal arrived and storage then failed.
             writing=true
+            val checked=System.currentTimeMillis()
             val saved=prefs.edit().putString(f.name,String(raw,Charsets.UTF_8))
-                .putLong(f.name+".checked",System.currentTimeMillis()).commit()
+                .putLong(f.name+".checked",checked).commit()
             save(f,raw)
-            val approved=cached(ctx,e,channel)
-            if(saved)approved else approved.copy(error="목록 백업 실패 · 저장 공간을 확인하세요.")
+            // Reuse the verified response only after both writes. Workers verify their own reads.
+            if(saved) approved(e,next,checked)
+            else cached(ctx,e,channel).copy(error="목록 백업 실패 · 저장 공간을 확인하세요.")
         } catch(ex:Exception) {
             val reason=when {
                 writing -> "목록 저장 실패 · 저장 공간을 확인하세요."
@@ -207,7 +212,8 @@ object ReleaseChannel {
                 ex is IOException -> "목록 연결 실패"
                 else -> "새 목록 검증 실패"
             }
-            cached(ctx,e,channel).copy(error=reason)
+            val fallback=if(writing || prior.restore!=null)cached(ctx,e,channel) else prior.state
+            fallback.copy(error=reason)
         }
     }
     internal fun save(f:File,raw:ByteArray) {

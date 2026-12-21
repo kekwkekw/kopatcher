@@ -274,6 +274,7 @@ class ApkFinalizer(private val context: Context) {
         }
     }
 
+    /** The worker verifies the finished APK and its signing identity together in BuildStamp.verify. */
     fun finalizeAndSign(
         unsignedApk: File,
         signedApk: File,
@@ -339,14 +340,6 @@ class ApkFinalizer(private val context: Context) {
             .sign()
 
         alignedApk.delete()
-
-        val verify = ApkVerifier.Builder(signedApk)
-            .setMinCheckedPlatformVersion(25)
-            .build()
-            .verify()
-        check(verify.isVerified) {
-            "APK 서명 검증 실패: ${verify.errors.joinToString()}"
-        }
         return patchResult.notes
     }
 }

@@ -76,7 +76,7 @@ class VersionMatrix {
             for (int step=0; step<=3; step++) {
                 String prefix=order.substring(0,step);
                 boolean game=prefix.contains("G"), mod=prefix.contains("M"), patcher=prefix.contains("P");
-                if (patcher!=(client==28)) continue;
+                if (patcher!=(client>=28)) continue;
                 var g=state(mod ? next : a, game ? stock(205,200) : stock(204,100),
                             target(204,110), stamp(a,100));
                 String why=decision(g);
@@ -93,10 +93,10 @@ class VersionMatrix {
         } else {
             var done=state(next,stock(205,200),target(205,210),stamp(b,200));
             expect("G01 after combined installation -> "+decision(done), done.getCurrent());
-            var blocked=standard(adjusted(b,29,END,true,"stable",204L),stamp(a,100));
-            expectBlock("G02 29 required on code 28",blocked);
-            var update=new PatcherRelease(4,29,"2.1.4","self",100,END,true,"test");
-            var current=new PatcherRelease(3,28,"2.1.3","self",100,END,true,"test");
+            var blocked=standard(adjusted(b,client+1,END,true,"stable",204L),stamp(a,100));
+            expectBlock("G02 next patcher required on code "+client,blocked);
+            var update=new PatcherRelease(4,client+1,client==28?"2.1.4":"2.1.5","self",100,END,true,"test");
+            var current=new PatcherRelease(3,client,client==28?"2.1.3":"2.1.4","self",100,END,true,"test");
             var delayed=new FeedState(null,update,1,true,"");
             var failed=new FeedState(null,update,1,false,"offline");
             var unpublished=new FeedState(null,current,1,false,"");
@@ -167,7 +167,7 @@ class VersionMatrix {
         for(String local : new String[]{null,"other"}) {
             var g=new GameUiState(entry(b),stock(204,100),target(204,110),local,installed);
             expectBlock("E05 signer "+local,g);
-            expect("E05 no trusted receipt "+local, text(g,"확인 불가"));
+            expect("E05 no trusted receipt "+local, text(g,"서명") && !text(g,"초기화 완료"));
         }
         expectBlock("E05 unreadable installation",standard(b,null));
     }
@@ -188,7 +188,7 @@ class VersionMatrix {
         }
     }
 
-    static void jobChecks() throws Exception {
+    static void jobChecks(int client) throws Exception {
         var e=entry(b);
         var g=standard(b,stamp(a,100));
         var file=File.createTempFile("hash",".sample",ctx.getFilesDir());
@@ -209,7 +209,7 @@ class VersionMatrix {
         expect("D04 target replaced",!ready.eligible(state(b,stock(204,100),target(204,111),stamp(a,100))));
         for(Release offer:List.of(
                 adjusted(b,26,END,true,"beta",204L),
-                adjusted(b,29,END,true,"stable",204L),
+                adjusted(b,client+1,END,true,"stable",204L),
                 adjusted(b,26,END,false,"stable",204L),
                 adjusted(b,26,1L,true,"stable",204L),
                 adjusted(b,26,END,true,"stable",205L))) {
@@ -234,7 +234,22 @@ class VersionMatrix {
         loader=original;
     }
 
-    static void gcCanvasChecks() {
+    static void gcMigration(GameEntry entry, InstalledPkgInfo source, InstalledPkgInfo target) {
+        for (String file : List.of("alpha1.apk", "alpha2.apk")) {
+            var stamp=LegacyGCMod.readInstalled(new File(ctx.getFilesDir(),file),entry);
+            var state=new GameUiState(entry,source,target,LOCAL,stamp);
+            expect("GC02 "+file+" recognized and eligible -> "+decision(state),
+                stamp!=null && stamp.getLegacyGCMod() && "7.0.3".equals(stamp.getVersion())
+                && "GCCanvas로 전환".equals(decision(state)));
+            expectBlock("GC02 "+file+" different signer",new GameUiState(entry,source,target,"other",stamp));
+        }
+        for (String file : List.of("unknown.apk", "bad-helper.apk", "mixed.apk")) {
+            var stamp=LegacyGCMod.readInstalled(new File(ctx.getFilesDir(),file),entry);
+            expectBlock("GC02 "+file,new GameUiState(entry,source,target,LOCAL,stamp));
+        }
+    }
+
+    static void gcCanvasChecks(int client, boolean migrationOnly) {
         var gcRelease=new Release(1,"1.0.9",6660143L,gcModSha,Map.of(gcDll,gcDllSha),END,
             Set.of(144L),"6000.3.8f1",28,true,"GCCanvas Android R18","stable",GC_MOD_ID);
         var gcEntry=new GameEntry("girlscreation-r18","걸즈 크리에이션 R","FANZA R18","GCCanvas v1.0.9-ko",
@@ -245,13 +260,18 @@ class VersionMatrix {
         var gcTgt=new InstalledPkgInfo(gcTargetPkg,"1.6.3",144L,"out",false,310L,Set.of(LOCAL),gcApp,"6000.3.8f1");
         var gcStamp=new BuildStamp(gcDllSha,"1.0.9",GC_ID,gcModSha,gcLoader,300L,GC_MOD_ID);
         expect("GC01 fresh R18 install",decision(new GameUiState(gcEntry,gcSrc,null,LOCAL,null)).equals("한글판 만들기"));
-        expectBlock("GC02 legacy or unreadable mod fail-closed",new GameUiState(gcEntry,gcSrc,gcTgt,LOCAL,null));
-        var gcNeed29=gcEntry.copy(gcEntry.getId(),gcEntry.getName(),gcEntry.getEdition(),gcEntry.getModVersion(),
+        expectBlock(client==28?"GC02 legacy or unreadable mod fail-closed":"GC02 unreadable mod",
+            new GameUiState(gcEntry,gcSrc,gcTgt,LOCAL,null));
+        if (migrationOnly) {
+            gcMigration(gcEntry,gcSrc,gcTgt);
+            return;
+        }
+        var gcNeedNext=gcEntry.copy(gcEntry.getId(),gcEntry.getName(),gcEntry.getEdition(),gcEntry.getModVersion(),
             gcEntry.getSourcePackage(),gcEntry.getTargetPackage(),gcEntry.getTargetAppName(),gcEntry.getLoaderAsset(),
             gcEntry.getModAsset(),gcEntry.getRemoveOtherAbis(),gcEntry.getVpnHint(),gcEntry.getDllPath(),
             gcEntry.getDllSha(),gcEntry.getModSha(),gcEntry.getLoaderSha(),gcEntry.getVersions(),gcEntry.getArtifact(),
-            gcEntry.getAllowed(),gcEntry.getSourceCert(),adjusted(gcRelease,29,END,true,"stable",144L),null);
-        expectBlock("GC03 minPatcher 29 blocked on 28",new GameUiState(gcNeed29,gcSrc,null,LOCAL,null));
+            gcEntry.getAllowed(),gcEntry.getSourceCert(),adjusted(gcRelease,client+1,END,true,"stable",144L),null);
+        expectBlock("GC03 next patcher required on "+client,new GameUiState(gcNeedNext,gcSrc,null,LOCAL,null));
         var gcWrongUnity=new InstalledPkgInfo(gcSourcePkg,"1.6.3",144L,"in",false,300L,Set.of(gcSigner),gcApp,"2021.3.43f1");
         expectBlock("GC04 wrong Unity version blocked",new GameUiState(gcEntry,gcWrongUnity,null,LOCAL,null));
         var gcState=new GameUiState(gcEntry,gcSrc,gcTgt,LOCAL,gcStamp);
@@ -362,19 +382,23 @@ class VersionMatrix {
         loader=f.next();dll=f.next();signer=f.next();sourcePkg=f.next();targetPkg=f.next();app=f.next();
         gcLoader=f.next();gcDll=f.next();gcDllSha=f.next();gcModSha=f.next();gcSigner=f.next();
         gcSourcePkg=f.next();gcTargetPkg=f.next();gcApp=f.next();gcArtifact=f.next();
-        a=SignedPromotion.read(f);b=SignedPromotion.read(f);
-        if(Math.min(a.getExpires(),b.getExpires())<=System.currentTimeMillis()/1000) {
-            a=SignedPromotion.withStatus(a,END,true);b=SignedPromotion.withStatus(b,END,true);
-            System.out.println("Historical signatures verified. Expiry shifted for isolated tests only.");
-        }
-        mixed(code);
-        if(code==28){
-            sources();
-            receipts();
-            installedMetadata();
-            jobChecks();
-            gcCanvasChecks();
-            abi(f.hasNext() ? f.next() : null);
+        if ("--gc-migration".equals(args[args.length-1])) {
+            gcCanvasChecks(code,true);
+        } else {
+            a=SignedPromotion.read(f);b=SignedPromotion.read(f);
+            if(Math.min(a.getExpires(),b.getExpires())<=System.currentTimeMillis()/1000) {
+                a=SignedPromotion.withStatus(a,END,true);b=SignedPromotion.withStatus(b,END,true);
+                System.out.println("Historical signatures verified. Expiry shifted for isolated tests only.");
+            }
+            mixed(code);
+            if(code>=28){
+                sources();
+                receipts();
+                installedMetadata();
+                jobChecks(code);
+                gcCanvasChecks(code,false);
+                abi(f.hasNext() ? f.next() : null);
+            }
         }
         System.out.printf("Client %d: %d checks, %d failures%n",code,n,failures);
         if(failures!=0) throw new AssertionError("Decision matrix failures: "+failures);

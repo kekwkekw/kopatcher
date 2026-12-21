@@ -90,13 +90,14 @@ object PatcherUpdate {
         return FeedState(app=prior,checked=checked)
     }
 
-    internal fun refresh(ctx:Context):FeedState {
+    internal fun refresh(ctx:Context,onCached:(FeedState)->Unit={}):FeedState {
         // Do not hold up the first listing or re-read large APKs on every resume.
         if(!scanned){
             val app=ctx.applicationContext
             CoroutineScope(Dispatchers.IO).launch{transfer.withLock{runCatching{cleanOnce(app)}}}
         }
         val prior=cached(ctx)
+        onCached(prior)
         return try {
             val buf=ByteArrayOutputStream()
             ReleaseChannel.get(url+"?v="+System.currentTimeMillis(),65536,buf,metadata=true)

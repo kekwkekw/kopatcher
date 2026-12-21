@@ -33,14 +33,23 @@ data class FeedState(
 // The monitor guards only the map. Network reads, verification and disk writes run on IO.
 internal object FeedRequests {
     private val io=CoroutineScope(SupervisorJob()+Dispatchers.IO)
-    private val active=mutableMapOf<FeedKey,Deferred<FeedState>>()
+    class Request(val cached:Deferred<FeedState?>,val result:Deferred<FeedState>)
+    private val active=mutableMapOf<FeedKey,Request>()
 
-    @Synchronized fun get(key:FeedKey,load:()->FeedState):Deferred<FeedState>{
-        active[key]?.takeIf{!it.isCompleted}?.let{return it}
-        val request=io.async(start=CoroutineStart.LAZY){load()}
+    fun get(key:FeedKey,load:()->FeedState):Deferred<FeedState> = start(key){load()}.result
+
+    // Both the card and the rollback check use this request's verified disk snapshot.
+    @Synchronized fun start(key:FeedKey,load:((FeedState)->Unit)->FeedState):Request {
+        active[key]?.takeIf{!it.result.isCompleted}?.let{return it}
+        val cached=CompletableDeferred<FeedState?>()
+        val result=io.async(start=CoroutineStart.LAZY){load { cached.complete(it) }}
+        val request=Request(cached,result)
         active[key]=request
-        request.invokeOnCompletion{ synchronized(this){active.remove(key,request)} }
-        request.start()
+        result.invokeOnCompletion{
+            cached.complete(null)
+            synchronized(this){active.remove(key,request)}
+        }
+        result.start()
         return request
     }
 }
@@ -61,17 +70,17 @@ class FeedSession:ViewModel() {
         if(decision!=RefreshPolicy.Decision.START)return work[key]
         states[key]=before.copy(checking=true,error="")
         val task=viewModelScope.async(start=CoroutineStart.LAZY){
-            fun cached()=if(base==null)PatcherUpdate.cached(ctx) else ReleaseChannel.cached(ctx,base,key.channel)
-            val last=withContext(Dispatchers.IO){runCatching{cached()}.getOrDefault(before)}
-            states[key]=last.copy(checking=true,error="")
             val result=try {
-                FeedRequests.get(key){
+                val request=FeedRequests.start(key){onCached->
                     Log.i("KoRefresh","request $label")
                     val start=SystemClock.elapsedRealtime()
-                    val outcome=if(base==null)PatcherUpdate.refresh(ctx) else ReleaseChannel.refresh(ctx,base,key.channel)
+                    val outcome=if(base==null)PatcherUpdate.refresh(ctx,onCached)
+                        else ReleaseChannel.refresh(ctx,base,key.channel,onCached)
                     Log.i("KoRefresh","response $label "+(if(outcome.error.isEmpty())"ok" else "failed")+" ms="+(SystemClock.elapsedRealtime()-start))
                     outcome
-                }.await()
+                }
+                request.cached.await()?.let { states[key]=it.copy(checking=true,error="") }
+                request.result.await()
             }catch(ex:Exception){
                 if(ex is CancellationException)throw ex
                 Log.w("KoRefresh","failed $label "+ex.javaClass.simpleName)

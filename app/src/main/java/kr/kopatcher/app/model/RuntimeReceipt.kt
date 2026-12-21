@@ -36,7 +36,9 @@ data class RuntimeReceipt(val job:String,val version:String,val module:String,va
             val target=g.modded ?: return null
             if(!gameId.matches(g.entry.id))return null
             val s=g.installed
-            if(g.signature!=Signature.MATCH || s==null)return "실행 확인 불가 · 설치 정보와 서명을 확인하세요."
+            if(g.signature!=Signature.MATCH)return "실행 기록을 확인할 수 없습니다. 한글판 서명을 확인하세요."
+            if(s==null)return "기존 한글판의 모드를 식별할 수 없습니다."
+            if(s.legacyGCMod)return "기존 GCMod는 실행 기록을 지원하지 않습니다. 전환 시 기존 앱 위에 설치합니다."
             if(s.moduleId==null)return "실행 확인 미지원 · 기존 모드는 설치 버전만 표시합니다."
             val p=ctx.getSharedPreferences(prefsName(g.entry.id),0)
             val r=parse(p.getString("receipt",null))
@@ -96,7 +98,7 @@ class RuntimeProvider:ContentProvider(){
         val token=Binder.clearCallingIdentity()
         return try {
             val ok=record(ctx,method,arg,extras,pkg,{ctx.packageManager.getPackagesForUid(uid)},
-                {GameCatalogLoader.loadBundled(ctx)},{e->GameCatalogLoader.inspectInstalled(ctx,listOf(e)).single()})
+                {GameCatalogLoader.loadBundled(ctx)},{e->GameCatalogLoader.inspectReceipt(ctx,e)})
             if(ok)Bundle.EMPTY else null
         } catch(_:Exception) { null } finally { Binder.restoreCallingIdentity(token) }
     }

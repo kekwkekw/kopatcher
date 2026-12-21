@@ -67,6 +67,8 @@ data class GameUiState(
         signature == Signature.UNKNOWN -> "서명을 확인하지 못했습니다. 기존 설치기를 유지하고 서명을 다시 확인해 주세요."
         signature == Signature.MISMATCH -> "기존 한글판의 서명이 다릅니다. 처음 사용한 설치기와 키가 필요합니다. 삭제하면 기기 데이터가 사라질 수 있습니다."
         installed == null || installed.version == null -> "내장 모드를 확인할 수 없어 덮어쓰기를 보류했습니다."
+        // An identified predecessor is a different product, not a higher GCCanvas version.
+        installed.legacyGCMod -> null
         !ReleaseChannel.versionFormat.matches(installed.version) -> "설치된 모드 버전을 확인할 수 없어 덮어쓰기를 보류했습니다."
         installed.version==entry.version && installed.moduleId!=null && entry.release.moduleId!=null &&
             installed.moduleId!=entry.release.moduleId -> "같은 버전의 모듈 정보가 다릅니다. 설치 경로와 채널을 확인하세요."
@@ -75,11 +77,12 @@ data class GameUiState(
             "설치된 모드가 더 최신이거나 같은 버전의 다른 구성입니다. 덮어쓰지 않습니다. 채널을 확인해 주세요."
         else -> null
     }
-    val matchesMod get()=installed!=null && installed.sha==entry.dllSha &&
+    val matchesMod get()=installed!=null && !installed.legacyGCMod && installed.sha==entry.dllSha &&
         installed.modSha==entry.modSha && installed.loaderSha==entry.loaderSha && installed.version==entry.version &&
         (entry.release?.moduleId==null || entry.release.moduleId==installed.moduleId)
     val action: String get() = when {
         modded == null -> "한글판 만들기"
+        installed?.legacyGCMod == true -> "GCCanvas로 전환"
         source != null && (source.versionCode > modded.versionCode || installed?.sourceUpdated!=source.updated) -> if(matchesMod)"게임 업데이트" else "게임·모드 업데이트"
         !matchesMod -> "모드 업데이트"
         modded.appName != entry.targetAppName -> "앱 이름 업데이트"
@@ -147,10 +150,17 @@ object GameCatalogLoader {
                     it.copy(unity=runCatching{UnityVersionReader.detectFromApk(it.sourceApkPath)}.getOrNull(),
                         engineInputs=UnityVersionReader.hasEngineInputs(it.sourceApkPath))
                 },
-                modded = target, installed = target?.let { BuildStamp.read(java.io.File(it.sourceApkPath),entry) },
+                modded = target, installed = target?.let { LegacyGCMod.readInstalled(java.io.File(it.sourceApkPath),entry) },
                 localSignerSha256 = localCert,
             )
         }
+    }
+
+    // Status reports only need the caller (installed Korean app), not the original game.
+    fun inspectReceipt(context: Context, entry: GameEntry): GameUiState {
+        val target = queryPackage(context.packageManager,entry.targetPackage,true)
+        return GameUiState(entry,null,target,ApkFinalizer(context).getLocalSignerCertSha256(),
+            target?.let { BuildStamp.read(java.io.File(it.sourceApkPath),entry) })
     }
 
     private fun queryPackage(

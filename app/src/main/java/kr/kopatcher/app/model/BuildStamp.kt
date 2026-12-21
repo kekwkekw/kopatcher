@@ -16,22 +16,25 @@ fun InputStream.digest256():String = use { input ->
     sha.digest().joinToString("") { "%02x".format(it.toInt() and 255) }
 }
 
-data class BuildStamp @JvmOverloads constructor(val sha:String,val version:String?,val job:String?,val modSha:String?=null,val loaderSha:String?=null,val sourceUpdated:Long?=null,val moduleId:String?=null) {
+data class BuildStamp @JvmOverloads constructor(val sha:String,val version:String?,val job:String?,val modSha:String?=null,val loaderSha:String?=null,val sourceUpdated:Long?=null,val moduleId:String?=null,
+    val legacyGCMod:Boolean=false) {
     companion object {
         fun read(file:File, entry:GameEntry):BuildStamp? = runCatching {
-            ZipFile(file).use { zip ->
-                val dll=zip.getEntry("assets/LemonLoader/deployment/"+entry.dllPath) ?: return null
-                val hash=zip.getInputStream(dll).digest256()
-                val meta=zip.getEntry("assets/kopatcher/build.json")?.let { info ->
-                    require(info.size in 1..8192)
-                    JSONObject(zip.getInputStream(info).bufferedReader().use { it.readText() })
-                }
-                if(meta!=null) require(meta.getString("dllSha")==hash && meta.getString("gameId")==entry.id)
-                BuildStamp(hash,meta?.getString("version") ?: entry.versions[hash],meta?.getString("job"),
-                    meta?.optString("modSha")?.ifBlank{null},meta?.optString("loaderSha")?.ifBlank{null},meta?.optLong("sourceUpdated"),
-                    meta?.optString("moduleId")?.takeIf{RuntimeReceipt.uuid.matches(it)})
-            }
+            ZipFile(file).use { read(it,entry) }
         }.getOrNull()
+
+        fun read(zip:ZipFile, entry:GameEntry):BuildStamp? {
+            val dll=zip.getEntry("assets/LemonLoader/deployment/"+entry.dllPath) ?: return null
+            val hash=zip.getInputStream(dll).digest256()
+            val meta=zip.getEntry("assets/kopatcher/build.json")?.let { info ->
+                require(info.size in 1..8192)
+                JSONObject(zip.getInputStream(info).bufferedReader().use { it.readText() })
+            }
+            if(meta!=null) require(meta.getString("dllSha")==hash && meta.getString("gameId")==entry.id)
+            return BuildStamp(hash,meta?.getString("version") ?: entry.versions[hash],meta?.getString("job"),
+                meta?.optString("modSha")?.ifBlank{null},meta?.optString("loaderSha")?.ifBlank{null},meta?.optLong("sourceUpdated"),
+                meta?.optString("moduleId")?.takeIf{RuntimeReceipt.uuid.matches(it)})
+        }
 
         fun metadata(entry:GameEntry,source:InstalledPkgInfo,id:String)=JSONObject().apply {
             put("job",id); put("gameId",entry.id); put("target",entry.targetPackage)
@@ -47,16 +50,18 @@ data class BuildStamp @JvmOverloads constructor(val sha:String,val version:Strin
             val info=ctx.packageManager.getPackageArchiveInfo(file.absolutePath,0) ?: error("APK 정보를 읽을 수 없습니다.")
             val code=if(Build.VERSION.SDK_INT>=28) info.longVersionCode else info.versionCode.toLong()
             check(info.packageName==game.entry.targetPackage && code==game.source?.versionCode){"대상 게임 또는 버전 불일치"}
-            val stamp=read(file,game.entry)
-            check(stamp?.job==id && stamp.sha==game.entry.dllSha &&
-                stamp.modSha==game.entry.modSha && stamp.loaderSha==game.entry.loaderSha && stamp.version==game.entry.version &&
-                stamp.moduleId==game.entry.release?.moduleId && stamp.sourceUpdated==game.source?.updated){"생성한 APK의 모드가 선택한 모드와 다릅니다."}
-            game.entry.release?.let { r->
-                ZipFile(file).use { apk->
-                    for((name,hash) in r.files){
+            ZipFile(file).use { apk ->
+                val stamp=checkNotNull(read(apk,game.entry)){"설치 파일에 모드가 없습니다."}
+                check(stamp.job==id && stamp.sha==game.entry.dllSha &&
+                    stamp.modSha==game.entry.modSha && stamp.loaderSha==game.entry.loaderSha && stamp.version==game.entry.version &&
+                    stamp.moduleId==game.entry.release?.moduleId && stamp.sourceUpdated==game.source?.updated){"생성한 APK의 모드가 선택한 모드와 다릅니다."}
+                for((name,hash) in game.entry.release?.files.orEmpty()){
+                    // read() computed the primary digest from this same open archive.
+                    val actual=if(name==game.entry.dllPath) stamp.sha else {
                         val asset=checkNotNull(apk.getEntry("assets/LemonLoader/deployment/"+name))
-                        check(apk.getInputStream(asset).digest256()==hash){"설치 파일의 모드 구성 불일치"}
+                        apk.getInputStream(asset).digest256()
                     }
+                    check(actual==hash){"설치 파일의 모드 구성 불일치"}
                 }
             }
             val signer=ApkFinalizer(ctx)

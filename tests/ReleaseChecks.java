@@ -34,11 +34,11 @@ class ReleaseChecks {
         check(!ready.eligible(new GameUiState(entry(e.getId(),withdrawn),s,t,"local",old)),"same ZIP withdrawn");
         check(!ready.eligible(new GameUiState(entry(e.getId(),release(3,r.getVersion(),r.getSha(),1)),s,t,"local",old)),"expired plan");
         check(!new Job("id",e.getId(),"READY","ready","",1,100,"dll","sha","title",e.getIdentity(),"stable",107).eligible(g),"target changed");
-        check(new PatcherRelease(3,29,"2.1.4","a",100L,end,true,"test").getNewer(),"future patcher");
-        check(!new PatcherRelease(3,29,"2.0.0","a",100L,end,true,"test").getNewer(),"higher code with older label");
-        check(!new PatcherRelease(3,28,"2.1.4","a",100L,end,true,"test").matchesClient(),"same code different label");
-        check(!new PatcherRelease(3,27,"2.1.4","a",100L,end,true,"test").matchesClient(),"older code with higher label");
-        check(!new PatcherRelease(3,29,"2.1.4","a",100L,end,false,"test").getNewer(),"withdrawn future patcher");
+        check(new PatcherRelease(3,30,"2.1.5","a",100L,end,true,"test").getNewer(),"future patcher");
+        check(!new PatcherRelease(3,30,"2.0.0","a",100L,end,true,"test").getNewer(),"higher code with older label");
+        check(!new PatcherRelease(3,29,"2.1.5","a",100L,end,true,"test").matchesClient(),"same code different label");
+        check(!new PatcherRelease(3,28,"2.1.5","a",100L,end,true,"test").matchesClient(),"older code with higher label");
+        check(!new PatcherRelease(3,30,"2.1.5","a",100L,end,false,"test").getNewer(),"withdrawn future patcher");
         check(!ready.eligible(new GameUiState(entry("girlscreation-r18",r),s,t,"local",old)),"wrong edition");
         check(!ready.eligible(new GameUiState(entry(e.getId(),release(3,"0.6.5","v5",end)),s,t,"local",old)),"superseded");
         check(!ready.eligible(new GameUiState(e,s,t,"other",old)),"local signer");
@@ -62,8 +62,8 @@ class ReleaseChecks {
         check(!app.accepts(new PatcherRelease(2,26,"2.1.1","a",100L,end,true,"test")),"patcher downgrade");
         check(!app.accepts(new PatcherRelease(1,28,"2.1.3","b",100L,end,true,"test")),"repeated sequence");
         check(app.accepts(new PatcherRelease(2,28,"2.1.3","b",100L,end,true,"test")),"next patcher");
-        check(!new PatcherRelease(2,28,"2.1.3","b",100L,end,true,"test").getNewer(),"current patcher is not newer");
-        check(!new PatcherRelease(3,29,"2.1.4","b",100L,1L,true,"test").getNewer(),"expired future patcher");
+        check(!new PatcherRelease(2,29,"2.1.4","b",100L,end,true,"test").getNewer(),"current patcher is not newer");
+        check(!new PatcherRelease(3,30,"2.1.5","b",100L,1L,true,"test").getNewer(),"expired future patcher");
         check("runtime".equals(RuntimeReceipt.Companion.prefsName("lilyange-r18")),"lilyange receipt prefs compatibility");
         check("runtime.girlscreation-r18".equals(RuntimeReceipt.Companion.prefsName("girlscreation-r18")),"girlscreation receipt prefs isolation");
         String job="d919e7dd-a3c9-4f0f-a873-8dbb6756a901";
