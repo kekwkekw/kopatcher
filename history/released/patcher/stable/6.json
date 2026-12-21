@@ -1,0 +1,26 @@
+{
+  "stage": "released",
+  "sourceBase": "ffd6e840e1c93f04e10b46f488229d3646f18d96",
+  "sourceFile": "KoPatcher-v2.1.4.apk",
+  "sourceSha256": "122fde4fbcc794dffe183230e74b50e7fc5a0d3f62882df47897f4a91c2abdcf",
+  "artifact": "KoPatcher-v2.1.4.apk",
+  "metadata": {
+    "bytes": 57815975,
+    "channel": "stable",
+    "code": 29,
+    "enabled": true,
+    "expires": 1829418284,
+    "issued": 1797882284,
+    "package": "kr.kopatcher.app",
+    "schema": 1,
+    "serial": 6,
+    "sha256": "122fde4fbcc794dffe183230e74b50e7fc5a0d3f62882df47897f4a91c2abdcf",
+    "summary": "걸즈 크리에이션 R의 기존 GCMod 7.0.3 한글판에서 GCCanvas로 전환할 수 있습니다. 업데이트 안내를 개선하고 중복 검사를 줄였습니다.",
+    "type": "patcher",
+    "version": "2.1.4"
+  },
+  "signed": {
+    "payload": "eyJieXRlcyI6NTc4MTU5NzUsImNoYW5uZWwiOiJzdGFibGUiLCJjb2RlIjoyOSwiZW5hYmxlZCI6dHJ1ZSwiZXhwaXJlcyI6MTgyOTQxODI4NCwiaXNzdWVkIjoxNzk3ODgyMjg0LCJwYWNrYWdlIjoia3Iua29wYXRjaGVyLmFwcCIsInNjaGVtYSI6MSwic2VyaWFsIjo2LCJzaGEyNTYiOiIxMjJmZGU0ZmJjYzc5NGRmZmUxODMyMzBlNzRiNTBlN2ZjNWEwZDNmNjI4ODJkZjQ3ODk3ZjRhOTFjMmFiZGNmIiwic3VtbWFyeSI6IuqxuOymiCDtgazrpqzsl5DsnbTshZggUuydmCDquLDsobQgR0NNb2QgNy4wLjMg7ZWc6riA7YyQ7JeQ7IScIEdDQ2FudmFz66GcIOyghO2ZmO2VoCDsiJgg7J6I7Iq164uI64ukLiDsl4XrjbDsnbTtirgg7JWI64K066W8IOqwnOyEoO2VmOqzoCDspJHrs7Ug6rKA7IKs66W8IOykhOyYgOyKteuLiOuLpC4iLCJ0eXBlIjoicGF0Y2hlciIsInZlcnNpb24iOiIyLjEuNCJ9",
+    "signature": "jwj5tUgNx+mklqMxey/WwqLEx7e+m/WH6rSVFydvNl13RKluzhZN+WgEK9U9BfrNFXDIfvBKVUuqI0wKvkWh1/77aEpTzs4beYM8GuwTJQiweSIEWhjrZR1aN2MK2dFHQF1M3Ys/WEqCvRva9Rpw94yCoOav4Sh6a2stfvCQ0zpE+rH8nF4NP893z/Wa/BAtrpvCm9dZKS4RnRTLJSlggzyc2VQtGEm8HH8/Sh0mDwE/F3RZgcwlBZSBPA6QKLD2X7NcSPci1gUKdJhNtnaruM6EUycMjTc1CLPaDtujiTXgaGSFvHqqES7NcvVuntH6yA2KEODZKwwU11iYhh0fiOWjXqthGjV/0UUnMi5hMAYmj83XlL6wOv9lY3oemFDHB1U4SSmSqMf3hzmQYQIep2r86XlgVNM64XlcHHmmrT15HARirUxYg8Ya/ZaMUwyiCkhQsUQ6C7IcF9ZjcQcmaJzEKN0rJL4TTwL2uZL1+wiKbGfhsIAlDANHEaKX+jTx"
+  }
+}
