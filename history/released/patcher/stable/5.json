@@ -1,0 +1,26 @@
+{
+  "stage": "released",
+  "sourceBase": "4ebabc3edd3f280de1366d5290f5fb663cec7a6e",
+  "sourceFile": "KoPatcher-v2.1.3.apk",
+  "sourceSha256": "4e34d461c8530fc0613019e56263cc3c597da586cefb9a02cc0eb697bf619c8f",
+  "artifact": "KoPatcher-v2.1.3.apk",
+  "metadata": {
+    "bytes": 57807783,
+    "channel": "stable",
+    "code": 28,
+    "enabled": true,
+    "expires": 1829369231,
+    "issued": 1797833231,
+    "package": "kr.kopatcher.app",
+    "schema": 1,
+    "serial": 5,
+    "sha256": "4e34d461c8530fc0613019e56263cc3c597da586cefb9a02cc0eb697bf619c8f",
+    "summary": "걸즈 크리에이션 R(GCCanvas 1.0.9) 정식 지원 및 게임별 실행 확인 기록 분리",
+    "type": "patcher",
+    "version": "2.1.3"
+  },
+  "signed": {
+    "payload": "eyJieXRlcyI6NTc4MDc3ODMsImNoYW5uZWwiOiJzdGFibGUiLCJjb2RlIjoyOCwiZW5hYmxlZCI6dHJ1ZSwiZXhwaXJlcyI6MTgyOTM2OTIzMSwiaXNzdWVkIjoxNzk3ODMzMjMxLCJwYWNrYWdlIjoia3Iua29wYXRjaGVyLmFwcCIsInNjaGVtYSI6MSwic2VyaWFsIjo1LCJzaGEyNTYiOiI0ZTM0ZDQ2MWM4NTMwZmMwNjEzMDE5ZTU2MjYzY2MzYzU5N2RhNTg2Y2VmYjlhMDJjYzBlYjY5N2JmNjE5YzhmIiwic3VtbWFyeSI6IuqxuOymiCDtgazrpqzsl5DsnbTshZggUihHQ0NhbnZhcyAxLjAuOSkg7KCV7IudIOyngOybkCDrsI8g6rKM7J6E67OEIOyLpO2WiSDtmZXsnbgg6riw66GdIOu2hOumrCIsInR5cGUiOiJwYXRjaGVyIiwidmVyc2lvbiI6IjIuMS4zIn0=",
+    "signature": "PPNl/j5YG9ojw+zoiM5A/3f+xYQCG2ljCoL7/I2n/W0gPcK3Wo1sLCSkpvsBJzUVY6NI94HxlCQi4pBGgWGg1EU41AgFzDugREJmLKtuivkXrNTeOA2tmhfGEqxhEw7GLYpaohFVMeZ++/a9P0sM36Pm1wVwOC2VMqBhg9EROM1cIA5dDbQiUFNzArhmm3PzEciTflxFkW1WM3/o7aQbfyYvHZUOjO4jtzFfieFj8YhQaFO0aEkEWZdR1DgyUqeHxrzYyAIlyI/+FRvccsCjGpeXj3OC5velbM3pTu/96+aciM1152ngYVfpMaY8QmiJAkbSbAi+oHfrH2u7BI2DX9vzKHM1TdN3q/vcanFprcdjMnRD5USnLv07xFkztaOxKnQL28znjzk6r/vifIefEy4yst31QCDOH66MTuFldlMVFY729IUpsUU8MVwjfbGGqZBFZ0ImNST+nhPYlzb64P35DU36PFU2vbR4f3kZyDuR6bhj9IKRlOgkJFJOMNHa"
+  }
+}
