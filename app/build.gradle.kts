@@ -15,8 +15,8 @@ android {
         applicationId = "kr.kopatcher.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 27
-        versionName = "2.1.2"
+        versionCode = 28
+        versionName = "2.1.3"
 
         ndk {
             abiFilters += "arm64-v8a"
@@ -75,6 +75,16 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = false
+        }
+    }
+}
+
+tasks.matching { it.name == "preBuild" }.configureEach {
+    doFirst {
+        val bundledDir = file("src/main/assets/bundled")
+        val forbidden = bundledDir.listFiles { f -> f.name.startsWith("GCMod") }?.toList().orEmpty()
+        check(forbidden.isEmpty()) {
+            "Legacy GCMod bundled archives must not be packaged in KoPatcher 2.1.3+: ${forbidden.joinToString { it.name }}"
         }
     }
 }

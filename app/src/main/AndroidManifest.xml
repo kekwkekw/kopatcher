@@ -10,8 +10,6 @@
     <queries>
         <package android:name="jp.co.fanzagames.girlscreationr" />
         <package android:name="jp.co.fanzagames.girlscreationr.mod" />
-        <package android:name="com.dmm.dmmgames.girlscreation" />
-        <package android:name="com.dmm.dmmgames.girlscreation.mod" />
         <package android:name="jp.co.fanzagames.lilyange" />
         <package android:name="jp.co.fanzagames.lilyange.mod" />
     </queries>

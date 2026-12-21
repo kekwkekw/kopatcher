@@ -171,7 +171,7 @@ class ApkFinalizer(private val context: Context) {
 
                 val manifestEl = manifest.manifestElement
                 if (manifestEl != null) {
-                    if(targetPkg=="jp.co.fanzagames.lilyange.mod") {
+                    if(targetPkg=="jp.co.fanzagames.lilyange.mod" || targetPkg=="jp.co.fanzagames.girlscreationr.mod") {
                         val queries=manifestEl.listElements("queries").firstOrNull() ?: manifestEl.newElement("queries")
                         if(queries.listElements("package").none{it.searchAttributeByResourceId(0x01010003)?.valueAsString=="kr.kopatcher.app"}){
                             queries.newElement("package").getOrCreateAndroidAttribute("name",0x01010003)

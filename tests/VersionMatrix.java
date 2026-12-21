@@ -7,11 +7,14 @@ import kr.kopatcher.app.engine.Job;
 import kr.kopatcher.app.engine.UnityVersionReader;
 import kr.kopatcher.app.model.*;
 
-// version_matrix.py loads verified 0.7.0 / 0.7.1 data and an isolated receipt store.
+// version_matrix.py loads verified 0.7.0 / 0.7.1 data, girlscreation-r18 catalog data, and isolated receipt stores.
 class VersionMatrix {
     static String loader, dll, signer, sourcePkg, targetPkg, app;
+    static String gcLoader, gcDll, gcDllSha, gcModSha, gcSigner, gcSourcePkg, gcTargetPkg, gcApp, gcArtifact;
     static Release a, b;
     static final String ID = "d919e7dd-a3c9-4f0f-a873-8dbb6756a901";
+    static final String GC_ID = "3f2504e0-4f89-11d3-9a0c-0305e82c3301";
+    static final String GC_MOD_ID = "5b977b78-26bd-4acd-8c06-0cd7d2ac035b";
     static final String PREV = "60cf80f7-0314-4429-82e2-961a8c9cf566";
     static final String LOCAL = "local";
     static final long END = System.currentTimeMillis()/1000 + 3600L;
@@ -64,16 +67,16 @@ class VersionMatrix {
         expect(label+" -> "+decision(g), g.getBlocked()!=null && !g.getCurrent());
     }
 
-    // Same six arrival orders on two actual compiled clients. Each process checks
+    // Same six arrival orders on compiled clients. Each process checks
     // the intermediate states belonging to its own code, with no APK modification.
     static void mixed(int client) throws IOException {
-        var next = adjusted(b,27,END,true,"stable",205L);
-        expect("G02 compiled client "+client, (next.issue(null)!=null)==(client==26));
+        var next = adjusted(b,28,END,true,"stable",205L);
+        expect("G02 compiled client "+client, (next.issue(null)!=null)==(client==27));
         for (String order : List.of("GMP","GPM","MGP","MPG","PGM","PMG")) {
             for (int step=0; step<=3; step++) {
                 String prefix=order.substring(0,step);
                 boolean game=prefix.contains("G"), mod=prefix.contains("M"), patcher=prefix.contains("P");
-                if (patcher!=(client==27)) continue;
+                if (patcher!=(client==28)) continue;
                 var g=state(mod ? next : a, game ? stock(205,200) : stock(204,100),
                             target(204,110), stamp(a,100));
                 String why=decision(g);
@@ -85,15 +88,15 @@ class VersionMatrix {
                 expect("G01 "+order+" step="+step+" patcher="+client+" -> "+why,ok);
             }
         }
-        if (client==26) {
+        if (client==27) {
             Files.writeString(ctx.getFilesDir().toPath().resolve("ready.plan"), entry(b).getIdentity());
         } else {
             var done=state(next,stock(205,200),target(205,210),stamp(b,200));
             expect("G01 after combined installation -> "+decision(done), done.getCurrent());
-            var blocked=standard(adjusted(b,28,END,true,"stable",204L),stamp(a,100));
-            expectBlock("G02 28 required on code 27",blocked);
-            var update=new PatcherRelease(3,28,"2.1.3","self",100,END,true,"test");
-            var current=new PatcherRelease(2,27,"2.1.2","self",100,END,true,"test");
+            var blocked=standard(adjusted(b,29,END,true,"stable",204L),stamp(a,100));
+            expectBlock("G02 29 required on code 28",blocked);
+            var update=new PatcherRelease(4,29,"2.1.4","self",100,END,true,"test");
+            var current=new PatcherRelease(3,28,"2.1.3","self",100,END,true,"test");
             var delayed=new FeedState(null,update,1,true,"");
             var failed=new FeedState(null,update,1,false,"offline");
             var unpublished=new FeedState(null,current,1,false,"");
@@ -206,7 +209,7 @@ class VersionMatrix {
         expect("D04 target replaced",!ready.eligible(state(b,stock(204,100),target(204,111),stamp(a,100))));
         for(Release offer:List.of(
                 adjusted(b,26,END,true,"beta",204L),
-                adjusted(b,28,END,true,"stable",204L),
+                adjusted(b,29,END,true,"stable",204L),
                 adjusted(b,26,END,false,"stable",204L),
                 adjusted(b,26,1L,true,"stable",204L),
                 adjusted(b,26,END,true,"stable",205L))) {
@@ -218,17 +221,111 @@ class VersionMatrix {
         var oldPlan=ctx.getFilesDir().toPath().resolve("ready.plan");
         if(Files.isRegularFile(oldPlan)) {
             var actualPlan=Files.readString(oldPlan);
-            expect("G03 known code 26 assembly plan",oldIdentity.equals(actualPlan));
+            expect("G03 known code 27 assembly plan",oldIdentity.equals(actualPlan));
             oldIdentity=actualPlan;
         }
-        var job26=new Job(PREV,e.getId(),"READY","Ready","",100,100,e.getDllSha(),hash,app,oldIdentity,"stable",110);
-        expect("G03 compatible code 26 READY",job26.eligible(g));
+        var job27=new Job(PREV,e.getId(),"READY","Ready","",100,100,e.getDllSha(),hash,app,oldIdentity,"stable",110);
+        expect("G03 compatible code 27 READY",job27.eligible(g));
         expect("G03 changed assembly identity",!new Job(PREV,e.getId(),"READY","Ready","",100,100,e.getDllSha(),
                hash,app,oldIdentity.replace("production-v2","production-v1"),"stable",110).eligible(g));
         String original=loader;
         loader="different-loader";
-        expect("G03 changed loader",!job26.eligible(standard(b,g.getInstalled())));
+        expect("G03 changed loader",!job27.eligible(standard(b,g.getInstalled())));
         loader=original;
+    }
+
+    static void gcCanvasChecks() {
+        var gcRelease=new Release(1,"1.0.9",6660143L,gcModSha,Map.of(gcDll,gcDllSha),END,
+            Set.of(144L),"6000.3.8f1",28,true,"GCCanvas Android R18","stable",GC_MOD_ID);
+        var gcEntry=new GameEntry("girlscreation-r18","걸즈 크리에이션 R","FANZA R18","GCCanvas v1.0.9-ko",
+            gcSourcePkg,gcTargetPkg,gcApp,"bundled/LemonLoader-v0.7.4-android.4-Android-arm64.zip","",
+            true,"",gcDll,gcDllSha,gcModSha,gcLoader,Map.of(gcDllSha,"1.0.9"),
+            gcArtifact,Set.of(gcDll),gcSigner,gcRelease,null);
+        var gcSrc=new InstalledPkgInfo(gcSourcePkg,"1.6.3",144L,"in",false,300L,Set.of(gcSigner),gcApp,"6000.3.8f1");
+        var gcTgt=new InstalledPkgInfo(gcTargetPkg,"1.6.3",144L,"out",false,310L,Set.of(LOCAL),gcApp,"6000.3.8f1");
+        var gcStamp=new BuildStamp(gcDllSha,"1.0.9",GC_ID,gcModSha,gcLoader,300L,GC_MOD_ID);
+        expect("GC01 fresh R18 install",decision(new GameUiState(gcEntry,gcSrc,null,LOCAL,null)).equals("한글판 만들기"));
+        expectBlock("GC02 legacy or unreadable mod fail-closed",new GameUiState(gcEntry,gcSrc,gcTgt,LOCAL,null));
+        var gcNeed29=gcEntry.copy(gcEntry.getId(),gcEntry.getName(),gcEntry.getEdition(),gcEntry.getModVersion(),
+            gcEntry.getSourcePackage(),gcEntry.getTargetPackage(),gcEntry.getTargetAppName(),gcEntry.getLoaderAsset(),
+            gcEntry.getModAsset(),gcEntry.getRemoveOtherAbis(),gcEntry.getVpnHint(),gcEntry.getDllPath(),
+            gcEntry.getDllSha(),gcEntry.getModSha(),gcEntry.getLoaderSha(),gcEntry.getVersions(),gcEntry.getArtifact(),
+            gcEntry.getAllowed(),gcEntry.getSourceCert(),adjusted(gcRelease,29,END,true,"stable",144L),null);
+        expectBlock("GC03 minPatcher 29 blocked on 28",new GameUiState(gcNeed29,gcSrc,null,LOCAL,null));
+        var gcWrongUnity=new InstalledPkgInfo(gcSourcePkg,"1.6.3",144L,"in",false,300L,Set.of(gcSigner),gcApp,"2021.3.43f1");
+        expectBlock("GC04 wrong Unity version blocked",new GameUiState(gcEntry,gcWrongUnity,null,LOCAL,null));
+        var gcState=new GameUiState(gcEntry,gcSrc,gcTgt,LOCAL,gcStamp);
+        expect("GC05 current R18 installation",gcState.getCurrent());
+
+        var lilyState=standard(b,stamp(b,100));
+        var lilyPrefs=ctx.store("runtime");
+        var gcPrefs=ctx.store("runtime.girlscreation-r18");
+        lilyPrefs.clear();
+        gcPrefs.clear();
+        String lilyMsg=ID+"|"+b.getVersion()+"|"+b.getModuleId()+"|ready|current";
+        String gcMsg=GC_ID+"|1.0.9|"+GC_MOD_ID+"|ready|current";
+        lilyPrefs.put("receipt",lilyMsg);
+        lilyPrefs.put("code",204L);
+        lilyPrefs.put("updated",110L);
+        lilyPrefs.put("received",100000L);
+        expect("GC06 empty GC receipt does not leak Lily receipt",text(gcState,"첫 실행 확인 대기") && text(lilyState,"초기화 완료"));
+
+        gcPrefs.put("receipt",gcMsg);
+        gcPrefs.put("code",144L);
+        gcPrefs.put("updated",310L);
+        gcPrefs.put("received",200000L);
+        expect("GC07 isolated dual receipts both ready",
+            text(gcState,"1.0.9") && text(gcState,"초기화 완료") && text(gcState,"동기화 완료") &&
+            text(lilyState,b.getVersion()) && text(lilyState,"초기화 완료"));
+
+        gcPrefs.put("receipt",gcMsg.replace("ready","failed"));
+        expect("GC08 GC failure does not affect Lily",
+            text(gcState,"초기화 실패") && text(lilyState,"초기화 완료"));
+
+        gcPrefs.put("receipt",gcMsg);
+        lilyPrefs.put("receipt",lilyMsg.replace("ready","failed"));
+        expect("GC09 Lily failure does not affect GC",
+            text(lilyState,"초기화 실패") && text(gcState,"초기화 완료"));
+
+        // Provider-level write routing & caller authentication checks (RuntimeProvider.record)
+        lilyPrefs.clear();
+        gcPrefs.clear();
+        var catalog=List.of(entry(b),gcEntry);
+        var stateById=Map.of("lilyange-r18",lilyState,"girlscreation-r18",gcState);
+        expect("GC10 provider accepts valid Lily caller and routes to runtime",
+            RuntimeProvider.Companion.record$app_release(ctx,"report-v1",lilyMsg,null,targetPkg,
+                ()->new String[]{targetPkg},()->catalog,ge->stateById.get(ge.getId())) &&
+            lilyMsg.equals(lilyPrefs.get("receipt")) && gcPrefs.isEmpty());
+        expect("GC11 provider accepts valid GC caller and routes to runtime.girlscreation-r18",
+            RuntimeProvider.Companion.record$app_release(ctx,"report-v1",gcMsg,null,gcTargetPkg,
+                ()->new String[]{gcTargetPkg},()->catalog,ge->stateById.get(ge.getId())) &&
+            gcMsg.equals(gcPrefs.get("receipt")) && lilyMsg.equals(lilyPrefs.get("receipt")) &&
+            text(gcState,"초기화 완료") && text(lilyState,"초기화 완료"));
+        expect("GC12 provider rejects cross-game job spoofing (GC caller sending Lily job)",
+            !RuntimeProvider.Companion.record$app_release(ctx,"report-v1",lilyMsg.replace("ready","failed"),null,gcTargetPkg,
+                ()->new String[]{gcTargetPkg},()->catalog,ge->stateById.get(ge.getId())) &&
+            gcMsg.equals(gcPrefs.get("receipt")) && lilyMsg.equals(lilyPrefs.get("receipt")));
+        expect("GC13 provider rejects cross-game job spoofing (Lily caller sending GC job)",
+            !RuntimeProvider.Companion.record$app_release(ctx,"report-v1",gcMsg.replace("ready","failed"),null,targetPkg,
+                ()->new String[]{targetPkg},()->catalog,ge->stateById.get(ge.getId())) &&
+            gcMsg.equals(gcPrefs.get("receipt")) && lilyMsg.equals(lilyPrefs.get("receipt")));
+        expect("GC14 provider rejects shared/ambiguous UID packages",
+            !RuntimeProvider.Companion.record$app_release(ctx,"report-v1",gcMsg.replace("ready","failed"),null,gcTargetPkg,
+                ()->new String[]{gcTargetPkg,targetPkg},()->catalog,ge->stateById.get(ge.getId())));
+        expect("GC15 provider rejects removed allages package",
+            !RuntimeProvider.Companion.record$app_release(ctx,"report-v1",gcMsg,null,"com.dmm.dmmgames.girlscreation.mod",
+                ()->new String[]{"com.dmm.dmmgames.girlscreation.mod"},()->catalog,ge->stateById.get(ge.getId())));
+        expect("GC16 provider rejects wrong method",
+            !RuntimeProvider.Companion.record$app_release(ctx,"report-v2",gcMsg,null,gcTargetPkg,
+                ()->new String[]{gcTargetPkg},()->catalog,ge->stateById.get(ge.getId())));
+        var badSigGc=new GameUiState(gcEntry,gcSrc,gcTgt,"other",gcStamp);
+        expect("GC17 provider rejects signature mismatch",
+            !RuntimeProvider.Companion.record$app_release(ctx,"report-v1",gcMsg.replace("ready","failed"),null,gcTargetPkg,
+                ()->new String[]{gcTargetPkg},()->catalog,ge->badSigGc));
+        var noModGc=new GameUiState(gcEntry,gcSrc,gcTgt,LOCAL,new BuildStamp(gcDllSha,"1.0.9",GC_ID,gcModSha,gcLoader,300L));
+        expect("GC18 provider rejects null moduleId",
+            !RuntimeProvider.Companion.record$app_release(ctx,"report-v1",gcMsg.replace("ready","failed"),null,gcTargetPkg,
+                ()->new String[]{gcTargetPkg},()->catalog,ge->noModGc));
     }
 
     // Use reflection only to replay the exact test against the pre-fix binary
@@ -263,17 +360,20 @@ class VersionMatrix {
         int code=Integer.parseInt(f.next());
         ctx=new Context(new File(f.next()));
         loader=f.next();dll=f.next();signer=f.next();sourcePkg=f.next();targetPkg=f.next();app=f.next();
+        gcLoader=f.next();gcDll=f.next();gcDllSha=f.next();gcModSha=f.next();gcSigner=f.next();
+        gcSourcePkg=f.next();gcTargetPkg=f.next();gcApp=f.next();gcArtifact=f.next();
         a=SignedPromotion.read(f);b=SignedPromotion.read(f);
         if(Math.min(a.getExpires(),b.getExpires())<=System.currentTimeMillis()/1000) {
             a=SignedPromotion.withStatus(a,END,true);b=SignedPromotion.withStatus(b,END,true);
             System.out.println("Historical signatures verified. Expiry shifted for isolated tests only.");
         }
         mixed(code);
-        if(code==27){
+        if(code==28){
             sources();
             receipts();
             installedMetadata();
             jobChecks();
+            gcCanvasChecks();
             abi(f.hasNext() ? f.next() : null);
         }
         System.out.printf("Client %d: %d checks, %d failures%n",code,n,failures);

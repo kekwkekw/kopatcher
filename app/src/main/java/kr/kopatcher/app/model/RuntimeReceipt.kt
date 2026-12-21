@@ -18,6 +18,11 @@ data class RuntimeReceipt(val job:String,val version:String,val module:String,va
     }
     companion object {
         val uuid=Regex("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
+        private val gameId=Regex("[a-z0-9-]+")
+        fun prefsName(id:String):String {
+            require(gameId.matches(id)) { "invalid game id" }
+            return if(id=="lilyange-r18")"runtime" else "runtime."+id
+        }
         fun parse(raw:String?):RuntimeReceipt? {
             if(raw==null || raw.length>150)return null
             val fields=raw.split('|')
@@ -29,11 +34,11 @@ data class RuntimeReceipt(val job:String,val version:String,val module:String,va
         }
         fun describe(ctx:Context,g:GameUiState):String? {
             val target=g.modded ?: return null
-            if(g.entry.id!="lilyange-r18")return null
+            if(!gameId.matches(g.entry.id))return null
             val s=g.installed
             if(g.signature!=Signature.MATCH || s==null)return "실행 확인 불가 · 설치 정보와 서명을 확인하세요."
             if(s.moduleId==null)return "실행 확인 미지원 · 기존 모드는 설치 버전만 표시합니다."
-            val p=ctx.getSharedPreferences("runtime",0)
+            val p=ctx.getSharedPreferences(prefsName(g.entry.id),0)
             val r=parse(p.getString("receipt",null))
             if(r==null || r.job!=s.job || target.updated!=p.getLong("updated",-1) || target.versionCode!=p.getLong("code",-1))
                 return "첫 실행 확인 대기 · 게임을 실행한 뒤 돌아오세요."
@@ -55,27 +60,45 @@ data class RuntimeReceipt(val job:String,val version:String,val module:String,va
 }
 
 class RuntimeProvider:ContentProvider(){
+    companion object {
+        internal fun record(
+            ctx:Context,
+            method:String,
+            arg:String?,
+            extras:Bundle?,
+            callerPkg:String?,
+            uidPackages:()->Array<String>?,
+            loadCatalog:()->List<GameEntry>,
+            inspect:(GameEntry)->GameUiState,
+        ):Boolean {
+            if(method!="report-v1" || extras!=null)return false
+            val r=RuntimeReceipt.parse(arg) ?: return false
+            val pkg=callerPkg?.takeIf{it.isNotBlank()} ?: return false
+            if(uidPackages()?.singleOrNull()!=pkg)return false
+            val e=loadCatalog().singleOrNull{it.targetPackage==pkg} ?: return false
+            val g=inspect(e)
+            val installed=g.installed ?: return false
+            val target=g.modded ?: return false
+            if(g.signature!=Signature.MATCH || installed.job!=r.job || installed.moduleId==null)return false
+            ctx.getSharedPreferences(RuntimeReceipt.prefsName(e.id),0).edit().putString("receipt",arg)
+                .putLong("received",System.currentTimeMillis()).putLong("updated",target.updated)
+                .putLong("code",target.versionCode).apply()
+            return true
+        }
+    }
     override fun onCreate()=true
     override fun call(method:String,arg:String?,extras:Bundle?):Bundle? {
         if(method!="report-v1" || extras!=null)return null
-        val r=RuntimeReceipt.parse(arg) ?: return null
+        if(RuntimeReceipt.parse(arg)==null)return null
         val ctx=context ?: return null
         val uid=Binder.getCallingUid()
-        val pkg="jp.co.fanzagames.lilyange.mod"
-        if(runCatching{callingPackage}.getOrNull()!=pkg)return null
+        val pkg=runCatching{callingPackage}.getOrNull()?.takeIf{it.isNotBlank()} ?: return null
         val token=Binder.clearCallingIdentity()
-        try {
-            if(ctx.packageManager.getPackagesForUid(uid)?.singleOrNull()!=pkg)return null
-            val e=GameCatalogLoader.loadBundled(ctx).single{it.id=="lilyange-r18" && it.targetPackage==pkg}
-            val g=GameCatalogLoader.inspectInstalled(ctx,listOf(e)).single()
-            val installed=g.installed ?: return null
-            val target=g.modded ?: return null
-            if(g.signature!=Signature.MATCH || installed.job!=r.job || installed.moduleId==null)return null
-            ctx.getSharedPreferences("runtime",0).edit().putString("receipt",arg)
-                .putLong("received",System.currentTimeMillis()).putLong("updated",target.updated)
-                .putLong("code",target.versionCode).apply()
-            return Bundle.EMPTY
-        } catch(_:Exception) { return null } finally { Binder.restoreCallingIdentity(token) }
+        return try {
+            val ok=record(ctx,method,arg,extras,pkg,{ctx.packageManager.getPackagesForUid(uid)},
+                {GameCatalogLoader.loadBundled(ctx)},{e->GameCatalogLoader.inspectInstalled(ctx,listOf(e)).single()})
+            if(ok)Bundle.EMPTY else null
+        } catch(_:Exception) { null } finally { Binder.restoreCallingIdentity(token) }
     }
     override fun getType(uri:Uri):String?=null
     override fun query(uri:Uri,projection:Array<out String>?,selection:String?,selectionArgs:Array<out String>?,sortOrder:String?):android.database.Cursor?=null
