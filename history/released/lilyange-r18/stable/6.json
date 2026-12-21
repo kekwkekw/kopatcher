@@ -1,0 +1,37 @@
+{
+  "stage": "released",
+  "sourceBase": "a92c945d2b5b500625c3da0baeee7d3ed3596b12",
+  "sourceFile": "LilyMod-0.7.2-source.zip",
+  "sourceSha256": "308c04d446dfcba7cca017a96dd11c549fa1fcebcb4d45481eda0d56ff1df7fe",
+  "artifact": "LilyMod-Android-ko-v0.7.2.zip",
+  "metadata": {
+    "abi": "arm64-v8a",
+    "bytes": 28945498,
+    "channel": "stable",
+    "edition": "lilyange-r18",
+    "enabled": true,
+    "expires": 1829390538,
+    "files": {
+      "Mods/LilyMod.dll": "f25a037bb686e903d9df2f42efe07346228624a04dbfcf90af7181b28b22daf5",
+      "UserData/LilyMod/THIRD_PARTY_LICENSES/NotoSansKR-OFL.txt": "16081ec832fdaed206b77c4841ebec7bec2eed6aadee9f19b832c50a4b0883de",
+      "UserData/LilyMod/cache/fonts/NotoSansKR-Regular.ttf": "9db318b65ee9c575a43e7efd273dbdd1afef26e467eea3e1073a50e1a6595f6d"
+    },
+    "issued": 1797854538,
+    "loaderSha": "e098b943b4f83baf219e9ce330be2aa0bc7c69e019f4968ee362bfb7aaee8506",
+    "minPatcher": 26,
+    "moduleId": "6131a964-785d-46ab-9b06-985215ac7c42",
+    "schema": 1,
+    "serial": 6,
+    "sha256": "5174f54b6352d8dc726084ccc47c746a60d23e55a2b38a101509d1be6000e3ca",
+    "sourceCodes": [
+      204
+    ],
+    "summary": "스토리 대화창 불투명도가 바뀌거나 다음 문장에서 글씨가 검게 보이는 문제를 수정했습니다. 이름창과 본문의 가독성 보정을 분리하고 프롤로그 화자명 3종을 보완했습니다.",
+    "unity": "2021.3.43f1",
+    "version": "0.7.2"
+  },
+  "signed": {
+    "payload": "eyJhYmkiOiJhcm02NC12OGEiLCJieXRlcyI6Mjg5NDU0OTgsImNoYW5uZWwiOiJzdGFibGUiLCJlZGl0aW9uIjoibGlseWFuZ2UtcjE4IiwiZW5hYmxlZCI6dHJ1ZSwiZXhwaXJlcyI6MTgyOTM5MDUzOCwiZmlsZXMiOnsiTW9kcy9MaWx5TW9kLmRsbCI6ImYyNWEwMzdiYjY4NmU5MDNkOWRmMmY0MmVmZTA3MzQ2MjI4NjI0YTA0ZGJmY2Y5MGFmNzE4MWIyOGIyMmRhZjUiLCJVc2VyRGF0YS9MaWx5TW9kL1RISVJEX1BBUlRZX0xJQ0VOU0VTL05vdG9TYW5zS1ItT0ZMLnR4dCI6IjE2MDgxZWM4MzJmZGFlZDIwNmI3N2M0ODQxZWJlYzdiZWMyZWVkNmFhZGVlOWYxOWI4MzJjNTBhNGIwODgzZGUiLCJVc2VyRGF0YS9MaWx5TW9kL2NhY2hlL2ZvbnRzL05vdG9TYW5zS1ItUmVndWxhci50dGYiOiI5ZGIzMThiNjVlZTljNTc1YTQzZTdlZmQyNzNkYmRkMWFmZWYyNmU0NjdlZWEzZTEwNzNhNTBlMWE2NTk1ZjZkIn0sImlzc3VlZCI6MTc5Nzg1NDUzOCwibG9hZGVyU2hhIjoiZTA5OGI5NDNiNGY4M2JhZjIxOWU5Y2UzMzBiZTJhYTBiYzdjNjllMDE5ZjQ5NjhlZTM2MmJmYjdhYWVlODUwNiIsIm1pblBhdGNoZXIiOjI2LCJtb2R1bGVJZCI6IjYxMzFhOTY0LTc4NWQtNDZhYi05YjA2LTk4NTIxNWFjN2M0MiIsInNjaGVtYSI6MSwic2VyaWFsIjo2LCJzaGEyNTYiOiI1MTc0ZjU0YjYzNTJkOGRjNzI2MDg0Y2NjNDdjNzQ2YTYwZDIzZTU1YTJiMzhhMTAxNTA5ZDFiZTYwMDBlM2NhIiwic291cmNlQ29kZXMiOlsyMDRdLCJzdW1tYXJ5Ijoi7Iqk7Yag66asIOuMgO2ZlOywvSDrtojtiKzrqoXrj4TqsIAg67CU64CM6rGw64KYIOuLpOydjCDrrLjsnqXsl5DshJwg6riA7JSo6rCAIOqygOqyjCDrs7TsnbTripQg66y47KCc66W8IOyImOygle2WiOyKteuLiOuLpC4g7J2066aE7LC96rO8IOuzuOusuOydmCDqsIDrj4XshLEg67O07KCV7J2EIOu2hOumrO2VmOqzoCDtlITroaTroZzqt7gg7ZmU7J6Q66qFIDPsooXsnYQg67O07JmE7ZaI7Iq164uI64ukLiIsInVuaXR5IjoiMjAyMS4zLjQzZjEiLCJ2ZXJzaW9uIjoiMC43LjIifQ==",
+    "signature": "PeZd117phj/SUCfANez5GtwEFf3OUoJ9HTqx69Rh+v9oiyZzoHexFU67xHuKIas+ox7j/zKXP/rBG9isEx74yDJucjW+ybZ7707OZEqdKK45OLqvt3GBmsc2GxpbPxV8oKlQmABEfZxUIifQz05w2BxBk3w99cKK7+yTnGI3p/J4BYESr9duBXGJJcHR4X11JoRt24A6lxKlXFXjAMHPA8rWqrkcZlafEeQueTARMJeRZqb5NSym8ajgl4oHNnjNX3Sh3qok4nMnmdVkF0IAVfBnokBuyd5Nlw8Md5iZukE7rapudio2TQtGLKubyZ69Ud4WGEP6rY8eeTFKcevBiAj1BP032abAMEE8zoX/tvC+EfANn0odJ+nw+TM/6GuPJVGSMlVsOgRQjY2yWBdyphg1vztAeW0QLQy4KPraW5GH+pKZA58ar6KKvCnp68sm+7GBYEjFzszovFg/0o0JhakwJWOgSTjCZpu5taSZcyVkd0WUTEi0CT/j7lb7LpxX"
+  }
+}
