@@ -1,0 +1,35 @@
+{
+  "stage": "released",
+  "sourceBase": "002da175d1fba170e4e7fbc57be622e7b0b79568",
+  "sourceFile": "GCCanvas.dll",
+  "sourceSha256": "187dcc044768b97dad1a2068dfefde89c19439660cb4af074c2886f052c4d74d",
+  "artifact": "GCCanvas-Android-ko-v1.0.10.zip",
+  "metadata": {
+    "abi": "arm64-v8a",
+    "bytes": 6661277,
+    "channel": "stable",
+    "edition": "girlscreation-r18",
+    "enabled": true,
+    "expires": 1829449064,
+    "files": {
+      "Mods/GCCanvas.dll": "187dcc044768b97dad1a2068dfefde89c19439660cb4af074c2886f052c4d74d"
+    },
+    "issued": 1797913064,
+    "loaderSha": "e098b943b4f83baf219e9ce330be2aa0bc7c69e019f4968ee362bfb7aaee8506",
+    "minPatcher": 28,
+    "moduleId": "75782bff-51a6-41e1-918b-ba5e67234c20",
+    "schema": 1,
+    "serial": 2,
+    "sha256": "0c8cb3963a172dd7dfd84926c3a9684fadb9788664dacb4be3219a6b5f9032fa",
+    "sourceCodes": [
+      144
+    ],
+    "summary": "홈 공지 배너 16종 한국어 지원과 공지 페이지 전환 시 이미지 식별 개선",
+    "unity": "6000.3.8f1",
+    "version": "1.0.10"
+  },
+  "signed": {
+    "payload": "eyJhYmkiOiJhcm02NC12OGEiLCJieXRlcyI6NjY2MTI3NywiY2hhbm5lbCI6InN0YWJsZSIsImVkaXRpb24iOiJnaXJsc2NyZWF0aW9uLXIxOCIsImVuYWJsZWQiOnRydWUsImV4cGlyZXMiOjE4Mjk0NDkwNjQsImZpbGVzIjp7Ik1vZHMvR0NDYW52YXMuZGxsIjoiMTg3ZGNjMDQ0NzY4Yjk3ZGFkMWEyMDY4ZGZlZmRlODljMTk0Mzk2NjBjYjRhZjA3NGMyODg2ZjA1MmM0ZDc0ZCJ9LCJpc3N1ZWQiOjE3OTc5MTMwNjQsImxvYWRlclNoYSI6ImUwOThiOTQzYjRmODNiYWYyMTllOWNlMzMwYmUyYWEwYmM3YzY5ZTAxOWY0OTY4ZWUzNjJiZmI3YWFlZTg1MDYiLCJtaW5QYXRjaGVyIjoyOCwibW9kdWxlSWQiOiI3NTc4MmJmZi01MWE2LTQxZTEtOTE4Yi1iYTVlNjcyMzRjMjAiLCJzY2hlbWEiOjEsInNlcmlhbCI6Miwic2hhMjU2IjoiMGM4Y2IzOTYzYTE3MmRkN2RmZDg0OTI2YzNhOTY4NGZhZGI5Nzg4NjY0ZGFjYjRiZTMyMTlhNmI1ZjkwMzJmYSIsInNvdXJjZUNvZGVzIjpbMTQ0XSwic3VtbWFyeSI6Iu2ZiCDqs7Xsp4Ag67Cw64SIIDE27KKFIO2VnOq1reyWtCDsp4Dsm5Dqs7wg6rO17KeAIO2OmOydtOyngCDsoITtmZgg7IucIOydtOuvuOyngCDsi53rs4Qg6rCc7ISgIiwidW5pdHkiOiI2MDAwLjMuOGYxIiwidmVyc2lvbiI6IjEuMC4xMCJ9",
+    "signature": "mTWtKaokE4O3evr+cNKksnqM7OLPff/ZEbaXakV2riaVJ9pJYMLYI//h3h14Ca0elODSeQucv2Pa1i45OUKQ33f9AnRoE+919a4aD68BhT5RL8HdJD2DJSYWZCdcn59T/qbhfLctRpMhTbfEFYyLK7kkEYvGXUkonuWjx+bK3MfAhhWNirPitAsh0aFwd+ZtBC2F9su+5RZ8Fu/KA9B79ja5PO3+9quuzMBWud2RxuRiaIwiYgSFb0hn+u60BuddEJq3eaGwCiJszFypAIc8u3UMRFOkbPJX7m/n+XJaWuR+guKSqCqLFMb4qaLWIUi+hF0FJiJGH7XhcV9Tno+UBbOdDfTb4/lNvS/jrE8LcLKVEC8V2ZSoPusPm2O0CDQaOp3G28W1yg62fPXvkYe0e9o/wXzGrja+gi9O4+JBjBzl4UNu2wvCHq5LIeTrXCz9+/LqBLMd8/wxpK3lB35LrQaxKXkC2zc9nCvu/s4JtGzyb72sA2yYHJO3KbxXaj6b"
+  }
+}
