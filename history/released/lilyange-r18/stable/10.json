@@ -1,0 +1,38 @@
+{
+  "stage": "released",
+  "sourceBase": "b4bab8d6fa6b1f306a5d6b5cf2410dd9db178df7",
+  "sourceFile": "LilyMod-0.7.5-source.zip",
+  "sourceSha256": "86c898e6fe273a1c620ab4b1a9936a71d30720be22150f85bd2b5b6cdb15764d",
+  "artifact": "LilyMod-Android-ko-v0.7.5.zip",
+  "metadata": {
+    "abi": "arm64-v8a",
+    "bytes": 28970232,
+    "channel": "stable",
+    "edition": "lilyange-r18",
+    "enabled": true,
+    "expires": 1829849102,
+    "files": {
+      "Mods/LilyMod.dll": "97c181cde7ff996ed985f64715d80884cbecd864266d0aa8a942b5499796a96f",
+      "UserData/LilyMod/THIRD_PARTY_LICENSES/NotoSansKR-OFL.txt": "16081ec832fdaed206b77c4841ebec7bec2eed6aadee9f19b832c50a4b0883de",
+      "UserData/LilyMod/cache/fonts/NotoSansKR-Regular.ttf": "9db318b65ee9c575a43e7efd273dbdd1afef26e467eea3e1073a50e1a6595f6d"
+    },
+    "issued": 1798313102,
+    "loaderSha": "e098b943b4f83baf219e9ce330be2aa0bc7c69e019f4968ee362bfb7aaee8506",
+    "minPatcher": 26,
+    "moduleId": "e02555c5-ad53-4639-a4f3-6813352fcd63",
+    "schema": 1,
+    "serial": 10,
+    "sha256": "10ac1ed5dd82eb5d001a215f1a841b234cac001e6a17fac08e01a01a54df157a",
+    "sourceCodes": [
+      204,
+      206
+    ],
+    "summary": "가챠 외부 플레이트 전환, 부팅·캐시 정리 최적화, 설정 저장·초상화 안정화 및 12월 총력전·홈 배너·패널 미션 번역을 포함합니다.",
+    "unity": "2021.3.43f1",
+    "version": "0.7.5"
+  },
+  "signed": {
+    "payload": "eyJhYmkiOiJhcm02NC12OGEiLCJieXRlcyI6Mjg5NzAyMzIsImNoYW5uZWwiOiJzdGFibGUiLCJlZGl0aW9uIjoibGlseWFuZ2UtcjE4IiwiZW5hYmxlZCI6dHJ1ZSwiZXhwaXJlcyI6MTgyOTg0OTEwMiwiZmlsZXMiOnsiTW9kcy9MaWx5TW9kLmRsbCI6Ijk3YzE4MWNkZTdmZjk5NmVkOTg1ZjY0NzE1ZDgwODg0Y2JlY2Q4NjQyNjZkMGFhOGE5NDJiNTQ5OTc5NmE5NmYiLCJVc2VyRGF0YS9MaWx5TW9kL1RISVJEX1BBUlRZX0xJQ0VOU0VTL05vdG9TYW5zS1ItT0ZMLnR4dCI6IjE2MDgxZWM4MzJmZGFlZDIwNmI3N2M0ODQxZWJlYzdiZWMyZWVkNmFhZGVlOWYxOWI4MzJjNTBhNGIwODgzZGUiLCJVc2VyRGF0YS9MaWx5TW9kL2NhY2hlL2ZvbnRzL05vdG9TYW5zS1ItUmVndWxhci50dGYiOiI5ZGIzMThiNjVlZTljNTc1YTQzZTdlZmQyNzNkYmRkMWFmZWYyNmU0NjdlZWEzZTEwNzNhNTBlMWE2NTk1ZjZkIn0sImlzc3VlZCI6MTc5ODMxMzEwMiwibG9hZGVyU2hhIjoiZTA5OGI5NDNiNGY4M2JhZjIxOWU5Y2UzMzBiZTJhYTBiYzdjNjllMDE5ZjQ5NjhlZTM2MmJmYjdhYWVlODUwNiIsIm1pblBhdGNoZXIiOjI2LCJtb2R1bGVJZCI6ImUwMjU1NWM1LWFkNTMtNDYzOS1hNGYzLTY4MTMzNTJmY2Q2MyIsInNjaGVtYSI6MSwic2VyaWFsIjoxMCwic2hhMjU2IjoiMTBhYzFlZDVkZDgyZWI1ZDAwMWEyMTVmMWE4NDFiMjM0Y2FjMDAxZTZhMTdmYWMwOGUwMWEwMWE1NGRmMTU3YSIsInNvdXJjZUNvZGVzIjpbMjA0LDIwNl0sInN1bW1hcnkiOiLqsIDssaAg7Jm467aAIO2UjOugiOydtO2KuCDsoITtmZgsIOu2gO2MhcK37LqQ7IucIOygleumrCDstZzsoIHtmZQsIOyEpOyglSDsoIDsnqXCt+y0iOyDge2ZlCDslYjsoJXtmZQg67CPIDEy7JuUIOy0neugpeyghMK37ZmIIOuwsOuEiMK37Yyo64SQIOuvuOyFmCDrsojsl63snYQg7Y+s7ZWo7ZWp64uI64ukLiIsInVuaXR5IjoiMjAyMS4zLjQzZjEiLCJ2ZXJzaW9uIjoiMC43LjUifQ==",
+    "signature": "UxKZbTKf/riOX8zHcvR6sMukqyLn85cDcGTHpstjiBz0Mq0QmXqdc+JrJTYBCmA2fE/3hixt/SdN0uZZq6x+K8r1uk40IJ2eqndJewW+XvUbyvyyLGAVo4FK4sb94zJO+EcQpEkaZGkQyaZhGmr97EvOFEVPB+mViMq8X9TJUgRxvRK7zpFFdqEOFFCyMbXNjRiYhhxVDkoPednONkjwkAWdHXdYFMyoY75bVr8pEKuMn+b9LJNE8POibszXWWWd8n85kojWkYUF9cc1HDy+yzxRilXK4MxGHas2MrVpFBNEWQh9BSlhvW1mjdvviHTY3w9SezWjevoj8KUMShmwWGb3eO7vTB71RcMtCAkzajG4XFCZEV+XiE5owoVpfGvEkqHKcdUNiWNBmBNTyzfkUemVDWm839EzkFV71oEB3lfi/vwpoS93sisoXqUimhhWfeN0iM1gsobvpdhdcG1wMulr3vHzPyhIpaeevgkEsrj1YqfqtI5miLroFneon+hr"
+  }
+}
