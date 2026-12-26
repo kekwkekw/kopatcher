@@ -1,0 +1,38 @@
+{
+  "stage": "released",
+  "sourceBase": "dfec1790261bb34931378d5c2dcfe52fdf8cd67b",
+  "sourceFile": "LilyMod-0.7.4-source.zip",
+  "sourceSha256": "b53f36a98c0d9441e4336cb2b01c884104cffb571bbce67c1f0f82bbe847ae3f",
+  "artifact": "LilyMod-Android-ko-v0.7.4.zip",
+  "metadata": {
+    "abi": "arm64-v8a",
+    "bytes": 28967065,
+    "channel": "stable",
+    "edition": "lilyange-r18",
+    "enabled": true,
+    "expires": 1829798667,
+    "files": {
+      "Mods/LilyMod.dll": "fb84789553eb12c9fe407fea2e2a18c06a142559628fc139b008736f53c8c941",
+      "UserData/LilyMod/THIRD_PARTY_LICENSES/NotoSansKR-OFL.txt": "16081ec832fdaed206b77c4841ebec7bec2eed6aadee9f19b832c50a4b0883de",
+      "UserData/LilyMod/cache/fonts/NotoSansKR-Regular.ttf": "9db318b65ee9c575a43e7efd273dbdd1afef26e467eea3e1073a50e1a6595f6d"
+    },
+    "issued": 1798262667,
+    "loaderSha": "e098b943b4f83baf219e9ce330be2aa0bc7c69e019f4968ee362bfb7aaee8506",
+    "minPatcher": 26,
+    "moduleId": "8f85ff11-0ab9-4962-a1e8-0dac5dfc8880",
+    "schema": 1,
+    "serial": 9,
+    "sha256": "2388b7eaf92c7811920130108a4235db2f1ea067f5ec0b821f8adec906a5ef6b",
+    "sourceCodes": [
+      204,
+      206
+    ],
+    "summary": "리리안제 1.6.201(206) 원본 호환을 추가했습니다. 초상화·전투 UI와 12월 가챠·공지 번역을 포함합니다.",
+    "unity": "2021.3.43f1",
+    "version": "0.7.4"
+  },
+  "signed": {
+    "payload": "eyJhYmkiOiJhcm02NC12OGEiLCJieXRlcyI6Mjg5NjcwNjUsImNoYW5uZWwiOiJzdGFibGUiLCJlZGl0aW9uIjoibGlseWFuZ2UtcjE4IiwiZW5hYmxlZCI6dHJ1ZSwiZXhwaXJlcyI6MTgyOTc5ODY2NywiZmlsZXMiOnsiTW9kcy9MaWx5TW9kLmRsbCI6ImZiODQ3ODk1NTNlYjEyYzlmZTQwN2ZlYTJlMmExOGMwNmExNDI1NTk2MjhmYzEzOWIwMDg3MzZmNTNjOGM5NDEiLCJVc2VyRGF0YS9MaWx5TW9kL1RISVJEX1BBUlRZX0xJQ0VOU0VTL05vdG9TYW5zS1ItT0ZMLnR4dCI6IjE2MDgxZWM4MzJmZGFlZDIwNmI3N2M0ODQxZWJlYzdiZWMyZWVkNmFhZGVlOWYxOWI4MzJjNTBhNGIwODgzZGUiLCJVc2VyRGF0YS9MaWx5TW9kL2NhY2hlL2ZvbnRzL05vdG9TYW5zS1ItUmVndWxhci50dGYiOiI5ZGIzMThiNjVlZTljNTc1YTQzZTdlZmQyNzNkYmRkMWFmZWYyNmU0NjdlZWEzZTEwNzNhNTBlMWE2NTk1ZjZkIn0sImlzc3VlZCI6MTc5ODI2MjY2NywibG9hZGVyU2hhIjoiZTA5OGI5NDNiNGY4M2JhZjIxOWU5Y2UzMzBiZTJhYTBiYzdjNjllMDE5ZjQ5NjhlZTM2MmJmYjdhYWVlODUwNiIsIm1pblBhdGNoZXIiOjI2LCJtb2R1bGVJZCI6IjhmODVmZjExLTBhYjktNDk2Mi1hMWU4LTBkYWM1ZGZjODg4MCIsInNjaGVtYSI6MSwic2VyaWFsIjo5LCJzaGEyNTYiOiIyMzg4YjdlYWY5MmM3ODExOTIwMTMwMTA4YTQyMzVkYjJmMWVhMDY3ZjVlYzBiODIxZjhhZGVjOTA2YTVlZjZiIiwic291cmNlQ29kZXMiOlsyMDQsMjA2XSwic3VtbWFyeSI6IuumrOumrOyViOygnCAxLjYuMjAxKDIwNikg7JuQ67O4IO2YuO2ZmOydhCDstpTqsIDtlojsirXri4jri6QuIOy0iOyDge2ZlMK37KCE7YisIFVJ7JmAIDEy7JuUIOqwgOyxoMK36rO17KeAIOuyiOyXreydhCDtj6ztlajtlanri4jri6QuIiwidW5pdHkiOiIyMDIxLjMuNDNmMSIsInZlcnNpb24iOiIwLjcuNCJ9",
+    "signature": "K95Li3kDz3QJhoLYrFJS4zomL8ZLwbTN19eMOHiV2wl2mGtjELywU/TqQfEwMzXUsfLhacnr8LOY5CCZOkoufl44jWyP66eRZNWXbn/Zhna+YG7nK7+PG3246Sn552XsC0wV9NRkNIde9wV7nL8OdWCCZfZ5vzJkp+4mcBAC4QE37IQp9vRh4hF5Mf9WzEEzz7V5S67YxwS5xgKMUyFd4BH8Ir83bjVgppAzG4zYzvIJeBY23rLroXipUwrEWztLC9ZlegfQkppWnpRGeTFLyy2gGmQZo390VVwkoRhBynRwuAxWu4JehysMs22W/2VBc1L/KS/3HDKN7Rb7DnqfSs4T68wX4H9dbYOJllu+gdsQ4y/Q1BiQIJro0qEJ9FpShx+q75rt8gNhPuy1RsUxfsYIkZZDQ+qnYjLYIaZW64WBSjwoWhS4awB+nZG1Yf0zGBVAimlum8ns/u7W8uxSOocWvhQDCpsCXBPCQjj8DSS6Uo49wfz1IgWrmyl+yscw"
+  }
+}
