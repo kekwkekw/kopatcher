@@ -1,0 +1,36 @@
+{
+  "stage": "released",
+  "sourceBase": "7a9f9064bffb9afabfb6c1b404b896362d6ab5cf",
+  "sourceFile": "GCCanvas.dll",
+  "sourceSha256": "118f733bc9a4d7c056257a7657a124bf37d2eea5e193e78698db393e23c79dcc",
+  "artifact": "GCCanvas-Android-ko-v1.0.12.zip",
+  "metadata": {
+    "abi": "arm64-v8a",
+    "bytes": 6724283,
+    "channel": "stable",
+    "edition": "girlscreation-r18",
+    "enabled": true,
+    "expires": 1829821755,
+    "files": {
+      "Mods/GCCanvas.dll": "118f733bc9a4d7c056257a7657a124bf37d2eea5e193e78698db393e23c79dcc"
+    },
+    "issued": 1798285755,
+    "loaderSha": "e098b943b4f83baf219e9ce330be2aa0bc7c69e019f4968ee362bfb7aaee8506",
+    "minPatcher": 28,
+    "moduleId": "5c7692c7-40a3-40d1-b0aa-4fc70f9dfce6",
+    "schema": 1,
+    "serial": 4,
+    "sha256": "3e61deb2053bb1975652ffcf4732ead313157d4cff57966bda5812c187c624ef",
+    "sourceCodes": [
+      144,
+      145
+    ],
+    "summary": "획득 대사 표시와 번역 데이터 로딩을 개선하고 실행 버전 확인 오류를 수정했습니다. 한국어 데이터 16판을 유지합니다.",
+    "unity": "6000.3.8f1",
+    "version": "1.0.12"
+  },
+  "signed": {
+    "payload": "eyJhYmkiOiJhcm02NC12OGEiLCJieXRlcyI6NjcyNDI4MywiY2hhbm5lbCI6InN0YWJsZSIsImVkaXRpb24iOiJnaXJsc2NyZWF0aW9uLXIxOCIsImVuYWJsZWQiOnRydWUsImV4cGlyZXMiOjE4Mjk4MjE3NTUsImZpbGVzIjp7Ik1vZHMvR0NDYW52YXMuZGxsIjoiMTE4ZjczM2JjOWE0ZDdjMDU2MjU3YTc2NTdhMTI0YmYzN2QyZWVhNWUxOTNlNzg2OThkYjM5M2UyM2M3OWRjYyJ9LCJpc3N1ZWQiOjE3OTgyODU3NTUsImxvYWRlclNoYSI6ImUwOThiOTQzYjRmODNiYWYyMTllOWNlMzMwYmUyYWEwYmM3YzY5ZTAxOWY0OTY4ZWUzNjJiZmI3YWFlZTg1MDYiLCJtaW5QYXRjaGVyIjoyOCwibW9kdWxlSWQiOiI1Yzc2OTJjNy00MGEzLTQwZDEtYjBhYS00ZmM3MGY5ZGZjZTYiLCJzY2hlbWEiOjEsInNlcmlhbCI6NCwic2hhMjU2IjoiM2U2MWRlYjIwNTNiYjE5NzU2NTJmZmNmNDczMmVhZDMxMzE1N2Q0Y2ZmNTc5NjZiZGE1ODEyYzE4N2M2MjRlZiIsInNvdXJjZUNvZGVzIjpbMTQ0LDE0NV0sInN1bW1hcnkiOiLtmo3rk50g64yA7IKsIO2RnOyLnOyZgCDrsojsl60g642w7J207YSwIOuhnOuUqeydhCDqsJzshKDtlZjqs6Ag7Iuk7ZaJIOuyhOyghCDtmZXsnbgg7Jik66WY66W8IOyImOygle2WiOyKteuLiOuLpC4g7ZWc6rWt7Ja0IOuNsOydtO2EsCAxNu2MkOydhCDsnKDsp4Dtlanri4jri6QuIiwidW5pdHkiOiI2MDAwLjMuOGYxIiwidmVyc2lvbiI6IjEuMC4xMiJ9",
+    "signature": "hBLSpnfOPuGDn3+uB5Ab7nYkrwCAiE6+f9vQn6GkI0qotgOfLT9Z9yGpx8tddGZq2zvZfqtfDF8n/x7cnPWn5dTgthkr3pHe65vhdJErOIXcVoqUwaTn/Y9hhKNuzaIA/EJM93yRw0d9SrPiZZ1ncFXV4tlsIYF92LGa5c/9XC4Yqe2UOsGd41dW97ml/LX5E14OjB6Fi87TuJS4s/wfFk/XG0mmAQrgBWg5vodKytdq6dK33tu/xPiS55RfYA5rqlQfYb5yOYkcuX5xS+AjkopntqCmfQZXJwj0b+z1UI+7l0aagI0lM8o179AOjufWOScNH4jHCwHyPt2rcw0IyYq2F6qkz8Fjd2FQQ/h9Ff72VIfhD15uS5dKgggKDkrGNZyVd+l4z9qJbSqSRlrFrcCsMVkXm9Fbna53Lkc1bP1A9ds7BW3Y8Y2/lQyJ5k98npo5uBV6YcFML5lWLTA5UKntGqy+MsGYL+aQjyUA6EBsuAZ9etnOi+F65sfCGkHE"
+  }
+}
