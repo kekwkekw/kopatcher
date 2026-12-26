@@ -107,8 +107,8 @@ class VersionMatrix {
             expect("G01 after combined installation -> "+decision(done), done.getCurrent());
             var blocked=standard(adjusted(b,client+1,END,true,"stable",204L),stamp(a,100));
             expectBlock("G02 next patcher required on code "+client,blocked);
-            String nextVersion=client==28?"2.1.4":client==29?"2.2.0":"2.2.1";
-            String currentVersion=client==28?"2.1.3":client==29?"2.1.4":"2.2.0";
+            String nextVersion=client==28?"2.1.4":client==29?"2.2.0":"2.2.2";
+            String currentVersion=client==28?"2.1.3":client==29?"2.1.4":"2.2.1";
             var update=new PatcherRelease(4,client+1,nextVersion,"self",100,END,true,"test");
             var current=new PatcherRelease(3,client,currentVersion,"self",100,END,true,"test");
             var delayed=new FeedState(null,update,1,true,"");
@@ -192,6 +192,8 @@ class VersionMatrix {
                 var source=stock(code,200);
                 var update=state(b,source,target(204,110),stamp(b,100));
                 var fresh=state(b,source,null,null);
+                var done=state(b,source,target(code,210),stamp(b,200));
+                expect("V1 hide advisory after installation "+code,done.getCurrent() && done.getSourceAdvisory()==null);
                 expect("V1 unverified source "+code, "2021.3.43f1".equals(source.getUnity()) &&
                     b.isUnverifiedNewerSource(source) && update.getBlocked()==null && fresh.getBlocked()==null &&
                     update.getSourceAdvisory()!=null && fresh.getSourceAdvisory()!=null &&
@@ -200,7 +202,10 @@ class VersionMatrix {
             }
             var drift=new InstalledPkgInfo(sourcePkg,"s",204,"in",false,100,Set.of(signer),app,"2021.3.44f1");
             var changed=state(b,drift,target(204,110),stamp(b,100));
-            expectOverride("V1 Unity patch drift",changed,OverrideKind.UNITY_PATCH_DRIFT,"다시 만들기");
+            expectOverride("V1 Unity patch before update",state(b,drift,target(204,110),stamp(b,99)),
+                OverrideKind.UNITY_PATCH_DRIFT,"게임 업데이트");
+            expect("V1 Unity patch installed, warn only on rebuild", changed.getCurrent() &&
+                changed.getOverrideWarnings().stream().map(OverrideConfirm::getKind).toList().equals(List.of(OverrideKind.UNITY_PATCH_DRIFT)));
             expect("V1 patch drift advisory",changed.getSourceAdvisory()==null && b.unityPatchDrift(drift));
             var expired=adjusted(b,26,1L,true,"stable",204L);
             var combined=state(expired,drift,target(204,110),null);
@@ -307,6 +312,13 @@ class VersionMatrix {
         expect("D04 target replaced",!ready.eligible(state(b,stock(204,100),target(204,111),stamp(a,100))));
         var expired=standard(adjusted(b,26,1L,true,"stable",204L),stamp(a,100));
         expectOverride("V5 cached expired feed",expired,OverrideKind.EXPIRED_FEED,"모드 업데이트");
+        if (client >= 31) {
+            var release=expired.getEntry().getRelease();
+            expect("V5 expired while building, keep READY for manual continuation",
+                ready.eligible(expired) && !ready.expiredDuringBuild(release,0L) && ready.expiredDuringBuild(release,1L));
+            var confirmed=new Job(PREV,e.getId(),"READY","Ready","",1000,100,e.getDllSha(),hash,app,e.getIdentity(),"stable",110);
+            expect("V5 already expired at start",!confirmed.expiredDuringBuild(release,2L));
+        }
         var withdrawn=standard(adjusted(b,26,END,false,"stable",204L),stamp(a,100));
         expectBlock("V5 withdrawn",withdrawn);
         expect("V5 withdrawn invalidates READY",!ready.eligible(withdrawn));

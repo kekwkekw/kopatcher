@@ -313,7 +313,8 @@ class MainActivity : ComponentActivity() {
                     status(feed,due,if(g.current)"제공 버전과 일치" else "목록 확인 완료",gameCanChange){
                         feeds.refresh(this@MainActivity,base.entry,key,true,"retry")
                     }
-                    g.sourceAdvisory?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Color(0xff3651AA)) }
+                    if (!canContinue && record?.state != "RUNNING")
+                        g.sourceAdvisory?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Color(0xff3651AA)) }
                     if(e.release!=null && !g.current && feed.confirmed && e.release.enabled)
                         Text(e.release.summary,style=MaterialTheme.typography.bodySmall)
                     if(e.release==null && e.modAsset.isNotEmpty() && channel=="stable")
@@ -331,10 +332,16 @@ class MainActivity : ComponentActivity() {
                     installed && !g.current && ready -> Text("설치 후 원본 또는 모드가 변경됐습니다.")
                     record?.state=="READY" && !installed && ready && !g.current -> Text("현재 원본과 모드로 다시 만들어 주세요.")
                 }
+                if(canContinue && due)
+                    Text("배포 정보가 만료됐습니다. 갱신이 어려우면 이전 승인본으로 만든 설치 파일을 사용할 수 있습니다.",color=Color(0xff913821))
                 if(canContinue && !installAllowed)
                     Text("설치 파일이 준비됐습니다. 이 앱의 설치 권한을 허용한 뒤 돌아와 ‘설치 계속’을 누르세요.")
                 if(canContinue) Button(modifier=Modifier.fillMaxWidth(),enabled=gameCanChange,onClick={install(candidate)}){
-                    Text(if(installAllowed)"설치 계속" else "앱 설치 권한 설정")
+                    Text(when {
+                        !installAllowed -> "앱 설치 권한 설정"
+                        due -> "이전 승인본으로 설치 계속"
+                        else -> "설치 계속"
+                    })
                 }
                 if(ready && !feed.checking && record?.state!="RUNNING" && (candidate==null || valid!=null)){
                     if(g.current && !canContinue)
@@ -498,7 +505,12 @@ class MainActivity : ComponentActivity() {
                     if(error!=null)break
                     if(issued!=null && terminal?.id!=issued)
                         note="새 설치 파일을 만들지 못했습니다. 게임 카드에서 작업 상태를 확인하세요."
-                    if(issued!=null && terminal?.id==issued && eligibleNow(terminal) && canInstall()) install(terminal, justCompleted = true)
+                    if(issued!=null && terminal?.id==issued && eligibleNow(terminal) && canInstall()) {
+                        // If the feed expired during assembly, leave the APK ready for explicit continuation.
+                        val release=feeds[key(terminal.game)].entry?.release
+                        if(release!=null && !terminal.expiredDuringBuild(release))
+                            install(terminal, justCompleted = true)
+                    }
                     break
                 }
             }catch(t:Exception){

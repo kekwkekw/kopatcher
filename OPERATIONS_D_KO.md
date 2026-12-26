@@ -1,4 +1,4 @@
-# KoPatcher 2.2.0 운영 절차
+# KoPatcher 2.2.1 운영 절차
 
 ## 빌드 및 검증
 
@@ -14,7 +14,7 @@
 
 ```powershell
 $serial = '시험기 식별자'
-$local = (Get-FileHash -Algorithm SHA256 -LiteralPath 'DIST/KoPatcher-v2.2.0.apk').Hash
+$local = (Get-FileHash -Algorithm SHA256 -LiteralPath 'DIST/KoPatcher-v2.2.1.apk').Hash
 $installed = @(adb -s $serial shell pm path kr.kopatcher.app)
 if ($installed.Count -ne 1 -or $installed[0].Trim() -notmatch '^package:(/data/app/[a-zA-Z0-9_./~=+-]+/base[.]apk)$') { throw '설치 경로 확인 필요' }
 $actual = (adb -s $serial shell sha256sum $Matches[1]) -split '\s+'
@@ -24,16 +24,18 @@ if ($LASTEXITCODE -ne 0 -or $actual[0] -ne $local) { throw '설치 후보 불일
 다음 명령은 파일만 작성한다.
 
 ```
-python tools/patcher_feed.py DIST/KoPatcher-v2.2.0.apk --code 30 --version 2.2.0 --summary "원본 호환 범위, 저장 공간 자동 정리, 진단 로그 공유" --feeds STAGING
+python tools/patcher_feed.py DIST/KoPatcher-v2.2.1.apk --code 31 --version 2.2.1 --summary "설치 완료 판정 및 설치 재개 안내 개선, 전용 아이콘 적용" --feeds STAGING
 ```
 
-시작 전에 STAGING에 현재 승인된 목록과 순번을 복원한다. 공개 목록이 있는데 준비한 목록이 없거나 순번이 낮으면 서명이 중단된다. 버전이나 APK가 바뀌면 버전 코드도 올린다. 이전 태그에 파일을 교체하지 않는다. 승인 후 kopatcher-v2.2.0 태그 자산을 먼저 확인하고 해당 목록을 별도 커밋으로 반영한다. 동일 목록을 새 순번으로 철회할 때는 --withdraw를 사용한다. 2.1.2부터 새 실행마다 자체 안정 목록과 설치된 게임의 선택 채널을 따로 확인한다. 같은 화면으로 돌아오면 매번 설치 상태·작업·실행 기록을 읽는다. 자동 조회는 목록별 마지막 성공 후 60초 미만이면 생략한다. 실패 시각은 성공으로 기록하지 않으며 반복 실패는 10초 동안 자동 재시도하지 않는다. 화면 회전은 같은 세션이다. 앱을 열어 둔 동안 주기적으로 요청하지 않는다.
+시작 전에 STAGING에 현재 승인된 목록과 순번을 복원한다. 공개 목록이 있는데 준비한 목록이 없거나 순번이 낮으면 서명이 중단된다. 버전이나 APK가 바뀌면 버전 코드도 올린다. 이전 태그에 파일을 교체하지 않는다. 승인 후 kopatcher-v2.2.1 태그 자산을 먼저 확인하고 해당 목록을 별도 커밋으로 반영한다. 동일 목록을 새 순번으로 철회할 때는 --withdraw를 사용한다. 2.1.2부터 새 실행마다 자체 안정 목록과 설치된 게임의 선택 채널을 따로 확인한다. 같은 화면으로 돌아오면 매번 설치 상태·작업·실행 기록을 읽는다. 자동 조회는 목록별 마지막 성공 후 60초 미만이면 생략한다. 실패 시각은 성공으로 기록하지 않으며 반복 실패는 10초 동안 자동 재시도하지 않는다. 화면 회전은 같은 세션이다. 앱을 열어 둔 동안 주기적으로 요청하지 않는다.
 
 수동 확인과 채널 변경은 대기 시간을 무시한다. 진행 중인 동일 요청은 공유한다. 설치된 한글판 실행은 항상 가능하다. 확인 중이거나 실패한 카드에서는 이전 확인 시각을 확인한다. 패치기 설치를 누르면 목록을 다시 검증한 후 승인된 APK만 받는다.
 
-## 2.2.0 호환 판정과 공간 정리
+## 호환 판정과 공간 정리
 
-패치기는 목록의 `minPatcher`를 먼저 확인한 뒤 배포 파일을 해석한다. `Mods/`, `UserData/`, `Plugins/`, `UserLibs/` 아래의 안전한 상대 경로만 허용한다. 원본 코드가 `minSourceCode` 이상이고 Unity 계열이 같으면 자동 적용할 수 있다. `blockedSourceCodes`로 원격 차단한 코드는 이 조건보다 우선한다.
+패치기는 목록의 `minPatcher`를 먼저 확인한 뒤 배포 파일을 해석한다. `Mods/`, `UserData/`, `Plugins/`, `UserLibs/` 아래의 안전한 상대 경로만 허용한다. 원본 코드가 `minSourceCode` 이상이고 Unity 계열이 같으면 적용을 시도할 수 있다. 하한을 생략하면 `sourceCodes` 최솟값이 적용된다. `blockedSourceCodes`로 원격 차단한 코드는 이 조건보다 우선한다.
+
+2.2.1부터 설치 일치 여부는 설치 기록과 원본·모드·앱 이름을 기준으로 판정한다. Unity 패치 버전 차이는 새로 조립하거나 복구할 때만 확인한다. 저장된 목록의 기한만 지난 경우와 철회된 경우의 처리 차이는 [배포 절차](RELEASES_KO.md)에 정리했다.
 
 설치가 끝난 APK 파일, 오래된 패키지와 지원이 종료된 게임의 작업 파일은 자동 정리된다. 장애를 접수할 때는 사용자가 ‘진단 로그 공유’ 버튼으로 전달한 로그와 카드의 상태를 함께 확인한다.
 
