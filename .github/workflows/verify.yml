@@ -35,6 +35,10 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '9.8.0'
+      - name: Create empty crypto.jar placeholder for Kotlin-only compilation
+        run: |
+          mkdir -p out/engine/android/libs
+          python -c "import zipfile; zipfile.ZipFile('out/engine/android/libs/crypto.jar', 'w').close()"
       - name: Compile release Kotlin and Java
         env:
           ANDROID_NDK_HOME: ''
