@@ -12,6 +12,12 @@ Android의 원본 게임을 읽어 별도 한글판을 기기에서 만드는 �
 4. Android 설치를 마치고 한글판을 한 번 실행합니다. 패치기로 돌아가면 마지막 실행 버전과 번역 동기화 상태를 확인할 수 있습니다. 실행 기록은 기기에만 저장됩니다. 초기화가 반복해서 실패하면 ‘한글판 복구’를 사용합니다.
 5. 번역 데이터는 게임의 모드가 별도로 갱신합니다. 모드만 변경됐다면 패치기 APK를 다시 받을 필요가 없습니다.
 
+### 2.2.0 변경점
+
+- 원본 게임이 목록의 `minSourceCode` 이상이고 Unity 계열이 같으면 새 버전에도 모드를 자동 적용할 수 있습니다. `blockedSourceCodes`에 지정된 버전은 차단합니다.
+- 목록에서 `minPatcher`를 먼저 확인합니다. 더 새 패치기가 필요하면 패치기를 먼저 업데이트하세요. 모드 파일은 `Mods/`, `UserData/`, `Plugins/`, `UserLibs/` 아래의 안전한 상대 경로만 허용합니다.
+- 설치가 끝난 APK 파일, 오래된 패키지와 지원이 종료된 게임의 작업 파일을 자동 정리합니다. 문제가 생기면 ‘진단 로그 공유’ 버튼으로 로그를 전달할 수 있습니다.
+
 ### 걸즈 크리에이션 R 기존 사용자
 
 2.1.4부터 지원하는 기존 GCMod 7.0.3 한글판은 ‘GCCanvas로 전환’을 선택하고 Android에서 **업데이트**를 누릅니다. 한글판 이름은 ‘걸크리R’입니다. 최신 게임의 모드 설정은 구형 GCMod와 별도로 관리됩니다. 서명 불일치 또는 미확인 모드라면 기존 앱을 보존하고 카드에 표시된 문구와 설치 이력을 확인하세요.
@@ -21,6 +27,7 @@ Android의 원본 게임을 읽어 별도 한글판을 기기에서 만드는 �
 ## 유지보수
 
 - 앱과 엔진은 이 저장소에서 관리합니다. 패치기, 판본별 모드, 번역 CDN의 버전은 독립적입니다. Android 설치기는 2.0.3과 동일한 앱 ID 및 개발자 서명을 유지합니다. 한글판은 기기별 기존 키를 사용합니다.
-- Android 프로젝트는 JDK 17 이상, Gradle 8.13, SDK 35, 빌드 도구 36, NDK 27.2, CMake 3.22.1 기준입니다. Unity Android 모듈의 NDK 위치는 환경에 맞게 app/build.gradle.kts에서 지정합니다.
+- Android 프로젝트는 JDK 17 이상, SDK 35, 빌드 도구 36, NDK 27.2, CMake 3.22.1 기준입니다. Unity Android 모듈의 NDK 위치는 `local.properties`의 `kopatcher.ndkPath`에 지정합니다. CI에서는 JDK 21과 Gradle 9.8.0을 사용합니다.
 - 새 작업 폴더에서 `python tools/inputs.py <경로>`로 잠금 목록에 맞는 Android 엔진과 로더를 복원하고 `gradle :app:assembleRelease`로 서명 전 APK를 만듭니다. [빌드 안내](engine/patches/README.md)를 참조하세요. 구형 GCMod 번들은 APK에 동봉하지 않습니다.
+- `tools/publish.py`가 DLL에서 MVID를 자동으로 읽습니다. 원본 호환 코드만 바뀌면 `--from-zip`으로 기존 ZIP을 재사용합니다. `python -B tools/verify.py --check-live`로 배포 목록과 이력을 검증할 수 있습니다. GitHub Actions에서도 이 검사와 테스트를 실행합니다.
 - [패치기 자체 업데이트 및 복구](OPERATIONS_D_KO.md) · [모드 배포 운영](RELEASES_KO.md)에서 서명·승격 순서와 복구 제약을 확인하세요.

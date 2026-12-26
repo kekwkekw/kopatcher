@@ -1,40 +1,152 @@
-"""Verify a signed release and its archive without publisher credentials."""
+"""Verify a signed release archive or audit published metadata offline."""
+import argparse
+import hashlib
+import io
+import json
+import re
+import time
+import zipfile
 from pathlib import Path
-import base64, hashlib, io, json, sys, time, zipfile
-from cryptography.hazmat.primitives import serialization, hashes
-from cryptography.hazmat.primitives.asymmetric import padding
 
-ASSETS=Path(__file__).resolve().parents[1]/'app/src/main/assets'
+from cryptography.hazmat.primitives import serialization
+
+if __package__:
+    from .publish import ROOT, VERSION_RE, is_safe_mod_path, signed_payload, validate_source_limits
+else:
+    from publish import ROOT, VERSION_RE, is_safe_mod_path, signed_payload, validate_source_limits
+
+
+ASSETS = ROOT / 'app/src/main/assets'
+SHA256_RE = re.compile('[a-f0-9]{64}')
+
+
 def check(ok):
-    if not ok:raise ValueError("Release mismatch")
-def read_signed(feed):
-    doc=json.loads(feed.read_bytes())
-    raw=base64.b64decode(doc['payload'],validate=True)
-    key=serialization.load_der_public_key((ASSETS/'release.der').read_bytes())
-    key.verify(base64.b64decode(doc['signature'],validate=True),raw,padding.PKCS1v15(),hashes.SHA256())
-    info=json.loads(raw)
-    check(info['schema']==1 and info['issued']<=time.time()+3600 and info['expires']>time.time() and info['serial']>0)
-    return doc,info
+    if not ok:
+        raise ValueError('Release mismatch')
 
-def verify_archive(feed,zip_path,info):
-    game=next(g for g in json.loads((ASSETS/'catalog.json').read_bytes())['games'] if g['id']==feed.stem)
-    check(info['edition']==game['id'] and info['channel']==feed.parent.name)
-    check(info['abi']=='arm64-v8a' and info['loaderSha']==game['loaderSha'])
-    check(zip_path.name==game['artifact']+'-v'+info['version']+'.zip')
-    check(zip_path.stat().st_size==info['bytes'])
-    raw=zip_path.read_bytes()
-    check(len(raw)==info['bytes'] and hashlib.sha256(raw).hexdigest()==info['sha256'])
-    dll=None
+
+def positive(value):
+    return type(value) is int and value > 0
+
+
+def check_header(info, now, live=True):
+    check(type(info['schema']) is int and info['schema'] == 1 and positive(info['serial']))
+    check(type(info['issued']) is int and type(info['expires']) is int)
+    check(info['issued'] <= now + 3600 and info['expires'] > info['issued'])
+    if live and info['expires'] <= now:
+        raise ValueError('Expired release')
+
+
+def read_signed(feed):
+    doc = json.loads(feed.read_bytes())
+    key = serialization.load_der_public_key((ASSETS / 'release.der').read_bytes())
+    info = signed_payload(doc, key)
+    check_header(info, time.time())
+    return doc, info
+
+
+def check_mod_files(info, game, strict_catalog_files=False):
+    files = info['files']
+    check(isinstance(files, dict) and all(is_safe_mod_path(name) for name in files))
+    check(game['dllPath'] in files)
+    if strict_catalog_files:
+        check(sorted(files) == sorted(game['allowedFiles']))
+    validate_source_limits(info.get('minSourceCode'), info.get('blockedSourceCodes', []))
+
+
+def verify_archive(feed, zip_path, info, strict_catalog_files=False):
+    game = next(g for g in json.loads((ASSETS / 'catalog.json').read_bytes())['games'] if g['id'] == feed.stem)
+    check(VERSION_RE.fullmatch(info['version']))
+    check(info['edition'] == game['id'] and info['channel'] == feed.parent.name)
+    check(info['abi'] == 'arm64-v8a' and info['loaderSha'] == game['loaderSha'])
+    check_mod_files(info, game, strict_catalog_files)
+    check(zip_path.name == game['artifact'] + '-v' + info['version'] + '.zip')
+    check(zip_path.stat().st_size == info['bytes'])
+    raw = zip_path.read_bytes()
+    check(len(raw) == info['bytes'] and hashlib.sha256(raw).hexdigest() == info['sha256'])
+    dll = None
     with zipfile.ZipFile(io.BytesIO(raw)) as z:
-        check(sorted(z.namelist())==sorted(info['files'])==sorted(game['allowedFiles']))
-        for name,sha in info['files'].items():
-            data=z.read(name)
-            check(hashlib.sha256(data).hexdigest()==sha)
-            if name==game['dllPath']:dll=data
-    print(info['edition'],info['version'],info['serial'],info['enabled'],info['sha256'])
+        check(sorted(z.namelist()) == sorted(info['files']))
+        for entry in z.infolist():
+            check(entry.orig_filename == entry.filename)
+            data = z.read(entry)
+            check(hashlib.sha256(data).hexdigest() == info['files'][entry.filename])
+            if entry.filename == game['dllPath']:
+                dll = data
+    print(info['edition'], info['version'], info['serial'], info['enabled'], info['sha256'])
     return dll
 
-def verify(feed,zip_path):
-    _,info=read_signed(feed)
-    verify_archive(feed,zip_path,info)
-if __name__=='__main__':verify(*map(Path,sys.argv[1:]))
+
+def verify(feed, zip_path):
+    _, info = read_signed(feed)
+    verify_archive(feed, zip_path, info)
+
+
+def check_live_schema(info, relative, games):
+    check(VERSION_RE.fullmatch(info['version']) and positive(info['bytes']) and SHA256_RE.fullmatch(info['sha256']))
+    check(isinstance(info['enabled'], bool) and isinstance(info['summary'], str))
+    if info.get('type') == 'patcher':
+        check(relative == Path('patcher/stable.json') and info['channel'] == 'stable')
+        check(info['package'] == 'kr.kopatcher.app' and positive(info['code']))
+    else:
+        check(info['channel'] in ('stable', 'beta') and info['edition'] in games)
+        check(relative == Path(info['channel']) / (info['edition'] + '.json'))
+        game = games[info['edition']]
+        check(info['abi'] == 'arm64-v8a' and info['loaderSha'] == game['loaderSha'])
+        check(positive(info['minPatcher']) and isinstance(info['unity'], str))
+        check(isinstance(info['sourceCodes'], list) and all(map(positive, info['sourceCodes'])))
+        check_mod_files(info, game)
+        check(all(SHA256_RE.fullmatch(sha) for sha in info['files'].values()))
+
+
+def check_record(record, info, relative):
+    check(record['stage'] == 'released' and record['metadata'] == info)
+    scope = 'patcher' if info.get('type') == 'patcher' else info['edition']
+    check(relative == Path(scope) / info['channel'] / f"{info['serial']}.json")
+    check(SHA256_RE.fullmatch(record['sourceSha256']))
+    if relative.as_posix() not in ('patcher/stable/5.json', 'patcher/stable/6.json'):
+        check(record['sourceFile'] != record['artifact'] and record['sourceSha256'] != info['sha256'])
+
+
+def check_all_channels(root: Path = None, warn_days: int = 45) -> int:
+    root = ROOT if root is None else Path(root)
+    assets = root / 'app/src/main/assets'
+    key = serialization.load_der_public_key((assets / 'release.der').read_bytes())
+    games = {g['id']: g for g in json.loads((assets / 'catalog.json').read_bytes())['games']}
+    now = time.time()
+    count = 0
+    for directory, live in ((root / 'channels', True), (root / 'history/released', False)):
+        for path in sorted(directory.rglob('*.json')):
+            relative = path.relative_to(directory)
+            try:
+                doc = json.loads(path.read_bytes())
+                info = signed_payload(doc if live else doc['signed'], key)
+                check_header(info, now, live)
+                if live:
+                    check_live_schema(info, relative, games)
+                    remaining = info['expires'] - now
+                    if remaining < warn_days * 86400:
+                        print(f'::warning::{path.relative_to(root)} expires in {remaining / 86400:.1f} days')
+                else:
+                    check_record(doc, info, relative)
+            except (KeyError, TypeError, ValueError) as exc:
+                raise ValueError(f'{path}: {exc}') from exc
+            count += 1
+    return count
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--check-live', action='store_true')
+    parser.add_argument('--warn-days', type=int, default=45)
+    parser.add_argument('feed', type=Path, nargs='?')
+    parser.add_argument('zip', type=Path, nargs='?')
+    args = parser.parse_args()
+    if args.check_live:
+        if args.feed or args.zip:
+            parser.error('--check-live does not take a feed or ZIP')
+        print('Verified', check_all_channels(warn_days=args.warn_days), 'files')
+    elif args.feed and args.zip:
+        verify(args.feed, args.zip)
+    else:
+        parser.error('provide --check-live or <feed> <zip>')

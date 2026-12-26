@@ -3,6 +3,7 @@
   "games": [
     {
       "id": "girlscreation-r18",
+      "minPatcher": 28,
       "name": "걸즈 크리에이션 R",
       "edition": "FANZA R18",
       "modVersion": "GCCanvas v1.0.9-ko",
@@ -28,6 +29,7 @@
     },
     {
       "id": "lilyange-r18",
+      "minPatcher": 26,
       "name": "리리안제",
       "edition": "FANZA R18",
       "modVersion": "LilyMod v0.6.3-ko",

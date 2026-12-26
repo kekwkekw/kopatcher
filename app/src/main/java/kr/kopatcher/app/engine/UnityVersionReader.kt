@@ -10,20 +10,29 @@ object UnityVersionReader {
     private val versionRegex = Regex("[1-9][0-9]*\\.[0-9]+\\.[0-9]+(?:[abfp][0-9]+)?")
     private val candidateFiles = listOf("globalgamemanagers", "mainData", "data.unity3d")
 
-    fun hasEngineInputs(apkPath:String):Boolean = runCatching {
+    data class SourceApkInfo(val unity: String?, val engineInputs: Boolean)
+
+    fun inspectSourceApk(apkPath: String): SourceApkInfo = runCatching {
         ZipFile(apkPath).use { zip ->
-            listOf("lib/arm64-v8a/libil2cpp.so","assets/bin/Data/Managed/Metadata/global-metadata.dat")
-                .all { (zip.getEntry(it)?.size ?: 0L)>0L }
+            SourceApkInfo(runCatching { detectVersion(zip) }.getOrNull(), hasEngineInputs(zip))
         }
+    }.getOrDefault(SourceApkInfo(null, false))
+
+    private fun hasEngineInputs(zip: ZipFile): Boolean =
+        (zip.getEntry("lib/arm64-v8a/libil2cpp.so")?.size ?: 0L) > 0L &&
+            (zip.getEntry("assets/bin/Data/Managed/Metadata/global-metadata.dat")?.size ?: 0L) > 0L
+
+    fun hasEngineInputs(apkPath: String): Boolean = runCatching {
+        ZipFile(apkPath).use { hasEngineInputs(it) }
     }.getOrDefault(false)
 
-    fun detectFromApk(apkPath: String): String? {
-        ZipFile(apkPath).use { zip ->
-            for (name in candidateFiles) {
-                val entry = zip.getEntry("assets/bin/Data/$name") ?: continue
-                val version = zip.getInputStream(entry).use { parseStream(it, name == "data.unity3d") }
-                if (version != null) return version
-            }
+    fun detectFromApk(apkPath: String): String? = ZipFile(apkPath).use { detectVersion(it) }
+
+    private fun detectVersion(zip: ZipFile): String? {
+        for (name in candidateFiles) {
+            val entry = zip.getEntry("assets/bin/Data/$name") ?: continue
+            val version = zip.getInputStream(entry).use { parseStream(it, name == "data.unity3d") }
+            if (version != null) return version
         }
         return null
     }
@@ -41,12 +50,12 @@ object UnityVersionReader {
         val header = ByteArray(20).also(data::readFully)
         val buf = ByteBuffer.wrap(header)
         val format = buf.getInt(8)
-        if (format !in 9..22 || header[16].toInt() !in 0..1) return null
+        if (format !in 9..32 || header[16].toInt() !in 0..1) return null
         var metadataSize = buf.getInt(0).toLong() and 0xffffffffL
         var fileSize = buf.getInt(4).toLong() and 0xffffffffL
         var dataOffset = buf.getInt(12).toLong() and 0xffffffffL
-        val headerSize = if (format == 22) 48L else 20L
-        if (format == 22) {
+        val headerSize = if (format >= 22) 48L else 20L
+        if (format >= 22) {
             metadataSize = data.readInt().toLong() and 0xffffffffL
             fileSize = data.readLong()
             dataOffset = data.readLong()
@@ -60,7 +69,7 @@ object UnityVersionReader {
         val sig = readCString(data, 16) ?: return null
         if (sig !in listOf("UnityFS", "UnityWeb", "UnityRaw")) return null
         val format = data.readInt()
-        if (format !in 1..8 || (sig == "UnityFS" && format < 6)) return null
+        if (format !in 1..16 || (sig == "UnityFS" && format < 6)) return null
         readCString(data, 64) ?: return null
         return readCString(data, 64)
     }

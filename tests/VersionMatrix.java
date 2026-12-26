@@ -19,6 +19,7 @@ class VersionMatrix {
     static final String LOCAL = "local";
     static final long END = System.currentTimeMillis()/1000 + 3600L;
     static int n, failures;
+    static boolean previous;
     static Context ctx;
 
     static void expect(String label, boolean valid) {
@@ -64,7 +65,17 @@ class VersionMatrix {
     }
 
     static void expectBlock(String label, GameUiState g) {
-        expect(label+" -> "+decision(g), g.getBlocked()!=null && !g.getCurrent());
+        expect(label+" -> "+decision(g), g.getBlocked()!=null && !g.getCurrent() &&
+               (previous || (g.getOverrideWarnings().isEmpty() && g.getSourceAdvisory()==null)));
+    }
+
+    static void expectOverride(String label, GameUiState g, OverrideKind kind, String action) {
+        if (previous) {
+            expectBlock(label,g);
+            return;
+        }
+        expect(label+" -> "+decision(g), g.getBlocked()==null && !g.getCurrent() && action.equals(g.getAction()) &&
+            g.getOverrideWarnings().stream().map(OverrideConfirm::getKind).toList().equals(List.of(kind)));
     }
 
     // Same six arrival orders on compiled clients. Each process checks
@@ -82,6 +93,7 @@ class VersionMatrix {
                 String why=decision(g);
                 boolean ok;
                 if (mod && !patcher) ok=g.getBlocked()!=null && why.contains("패치기");
+                else if (game && !mod && !previous) ok=why.equals("게임 업데이트") && g.getSourceAdvisory()!=null;
                 else if (game!=mod) ok=g.getBlocked()!=null && why.contains("호환");
                 else if (game) ok=why.equals("게임·모드 업데이트");
                 else ok=g.getCurrent();
@@ -95,8 +107,10 @@ class VersionMatrix {
             expect("G01 after combined installation -> "+decision(done), done.getCurrent());
             var blocked=standard(adjusted(b,client+1,END,true,"stable",204L),stamp(a,100));
             expectBlock("G02 next patcher required on code "+client,blocked);
-            var update=new PatcherRelease(4,client+1,client==28?"2.1.4":"2.1.5","self",100,END,true,"test");
-            var current=new PatcherRelease(3,client,client==28?"2.1.3":"2.1.4","self",100,END,true,"test");
+            String nextVersion=client==28?"2.1.4":client==29?"2.2.0":"2.2.1";
+            String currentVersion=client==28?"2.1.3":client==29?"2.1.4":"2.2.0";
+            var update=new PatcherRelease(4,client+1,nextVersion,"self",100,END,true,"test");
+            var current=new PatcherRelease(3,client,currentVersion,"self",100,END,true,"test");
             var delayed=new FeedState(null,update,1,true,"");
             var failed=new FeedState(null,update,1,false,"offline");
             var unpublished=new FeedState(null,current,1,false,"");
@@ -109,14 +123,94 @@ class VersionMatrix {
         }
     }
 
+    static Release decode(String fixture, byte[] key) throws IOException {
+        var raw=Files.readAllBytes(ctx.getFilesDir().toPath().resolve(fixture+".json"));
+        return ReleaseChannel.INSTANCE.decode$app_release(raw,key,entry(b),"stable");
+    }
+
+    static void feedChecks() throws IOException {
+        var channel=ReleaseChannel.INSTANCE;
+        for (String host : List.of("github.com","githubusercontent.com","raw.githubusercontent.com",
+                "objects.githubusercontent.com","release-assets.githubusercontent.com",
+                "future-cdn.githubusercontent.com","GITHUB.COM"))
+            expect("H6 allowed "+host,channel.isAllowedHost$app_release(host));
+        for (String host : List.of("evil.com","github.com.evil.com","notgithubusercontent.com"))
+            expect("H6 rejected "+host,!channel.isAllowedHost$app_release(host));
+        for (String root : List.of("Mods","UserData","Plugins","UserLibs"))
+            expect("V2 safe root "+root,channel.isSafeModPath$app_release(root+"/sub/file.dll"));
+        for (String path : List.of("","Mods/","Mods//a","Mods/./a","Mods/../a","Mods/a\nb","Mods/a\177b"))
+            expect("V2 unsafe segments or characters",!channel.isSafeModPath$app_release(path));
+
+        byte[] key=Files.readAllBytes(ctx.getFilesDir().toPath().resolve("fixture.der"));
+        var future=decode("future",key);
+        expect("H1 future patcher with renamed files and new loader",
+            !loader.equals(future.getLoaderSha()) && !future.getFiles().containsKey(dll) &&
+            future.getFiles().size()==2 && "이 모드를 적용하려면 패치기 업데이트가 필요합니다.".equals(future.issue(stock(204,100))));
+        var extra=decode("extra",key);
+        expect("V2 signed extra file",loader.equals(extra.getLoaderSha()) &&
+            extra.getFiles().containsKey("UserData/extra.txt") && extra.issue(stock(204,100))==null);
+        expect("V1 signed source floor",extra.getEffectiveMinSourceCode()==203L &&
+            extra.issue(stock(203,100))==null && extra.issue(stock(200,100))!=null);
+        expect("V1 signed blocked codes",extra.getBlockedCodes().equals(Set.of(205L)) &&
+            !extra.isUnverifiedNewerSource(stock(205,100)));
+        expectBlock("V1 explicit source block",state(extra,stock(205,100),null,null));
+        for (String name : List.of("wrong-loader","missing-dll","parent","absolute","unknown","backslash")) {
+            try {
+                decode(name,key);
+                expect("H1 V2 reject "+name,false);
+            } catch (IllegalArgumentException expected) {
+                expect("H1 V2 reject "+name,!(expected instanceof ClockSkewException));
+            }
+        }
+        try {
+            decode("skew",key);
+            expect("M6 clock skew",false);
+        } catch (ClockSkewException expected) {
+            expect("M6 clock skew","clock skew".equals(expected.getMessage()));
+        }
+        var expired=decode("expired",key);
+        expect("V1 null source floor falls back to source codes",expired.getEffectiveMinSourceCode()==204L);
+        expectOverride("V5 expired signed cache",state(expired,stock(204,100),null,null),
+            OverrideKind.EXPIRED_FEED,"한글판 만들기");
+        try {
+            channel.validateUpdate$app_release(null,expired);
+            expect("V5 expired network feed",false);
+        } catch (IllegalArgumentException expected) {
+            expect("V5 expired network feed",true);
+        }
+    }
+
     static void sources() {
         var s=stock(204,100);
         expectBlock("C02 missing source",state(b,null,null,null));
-        for(long code : new long[]{178,200,205})
+        for(long code : new long[]{178,200})
             expectBlock("C02 F03 unsupported source "+code,state(b,stock(code,100),null,null));
+        if (previous) {
+            expectBlock("C02 F03 unsupported source 205",state(b,stock(205,100),null,null));
+        } else {
+            for (long code : new long[]{205,206}) {
+                var source=stock(code,200);
+                var update=state(b,source,target(204,110),stamp(b,100));
+                var fresh=state(b,source,null,null);
+                expect("V1 unverified source "+code, "2021.3.43f1".equals(source.getUnity()) &&
+                    b.isUnverifiedNewerSource(source) && update.getBlocked()==null && fresh.getBlocked()==null &&
+                    update.getSourceAdvisory()!=null && fresh.getSourceAdvisory()!=null &&
+                    update.getOverrideWarnings().isEmpty() && fresh.getOverrideWarnings().isEmpty() &&
+                    decision(update).equals("게임 업데이트") && decision(fresh).equals("한글판 만들기"));
+            }
+            var drift=new InstalledPkgInfo(sourcePkg,"s",204,"in",false,100,Set.of(signer),app,"2021.3.44f1");
+            var changed=state(b,drift,target(204,110),stamp(b,100));
+            expectOverride("V1 Unity patch drift",changed,OverrideKind.UNITY_PATCH_DRIFT,"다시 만들기");
+            expect("V1 patch drift advisory",changed.getSourceAdvisory()==null && b.unityPatchDrift(drift));
+            var expired=adjusted(b,26,1L,true,"stable",204L);
+            var combined=state(expired,drift,target(204,110),null);
+            expect("V3 V1 V5 ordered confirmations",combined.getBlocked()==null &&
+                combined.getOverrideWarnings().stream().map(OverrideConfirm::getKind).toList().equals(
+                    List.of(OverrideKind.UNIDENTIFIED_MOD,OverrideKind.UNITY_PATCH_DRIFT,OverrideKind.EXPIRED_FEED)));
+        }
         expectBlock("C02 split",state(b,new InstalledPkgInfo(sourcePkg,"s",204,"in",true,100,Set.of(signer),app,b.getUnity()),null,null));
         expectBlock("C02 source signer",state(b,new InstalledPkgInfo(sourcePkg,"s",204,"in",false,100,Set.of("wrong"),app,b.getUnity()),null,null));
-        for (String unity : new String[]{null, "2021.3.42f1"})
+        for (String unity : new String[]{null, "2022.3.1f1", "6000.3.8f1"})
             expectBlock("C02 Unity "+unity,state(b,new InstalledPkgInfo(sourcePkg,"s",204,"in",false,100,Set.of(signer),app,unity),null,null));
         expect("F03 204 after incompatible source",decision(state(b,s,null,null)).equals("한글판 만들기"));
         var old=stamp(a,100);
@@ -169,7 +263,8 @@ class VersionMatrix {
             expectBlock("E05 signer "+local,g);
             expect("E05 no trusted receipt "+local, text(g,"서명") && !text(g,"초기화 완료"));
         }
-        expectBlock("E05 unreadable installation",standard(b,null));
+        expectOverride("E05 unreadable installation",standard(b,null),OverrideKind.UNIDENTIFIED_MOD,"기존 한글판 전환");
+        expectBlock("V3 unreadable installation with different signer",new GameUiState(entry(b),stock(204,100),target(204,110),"other",null));
     }
 
     static boolean text(GameUiState g,String fragment) {
@@ -177,14 +272,17 @@ class VersionMatrix {
     }
 
     static void installedMetadata() {
+        expectOverride("V4 beta to stable",standard(a,stamp(adjusted(b,26,END,true,"beta",204L),100)),
+            OverrideKind.DOWNGRADE_CHANNEL,"안정판으로 전환");
         var wrongModule=new BuildStamp(entry(b).getDllSha(),b.getVersion(),ID,b.getSha(),loader,100L,a.getModuleId());
-        expectBlock("E03 inconsistent installed module",standard(b,wrongModule));
+        expectOverride("E03 inconsistent installed module",standard(b,wrongModule),OverrideKind.DIFFERENT_SAME_VERSION,"현재 채널 빌드로 교체");
         var noModule=new BuildStamp(entry(b).getDllSha(),b.getVersion(),ID,b.getSha(),loader,100L);
         var old=standard(b,noModule);
         expect("E03 F09 missing legacy module requests rebuild",!old.getCurrent() && old.getBlocked()==null);
-        for(String ver : new String[]{"?", "0.8a", "0.7.01"}) {
+        for(String ver : new String[]{null,"?", "0.8a", "0.7.01"}) {
             var broken=new BuildStamp(entry(b).getDllSha(),ver,ID,b.getSha(),loader,100L,b.getModuleId());
-            expectBlock("E05 malformed or ambiguous installed version "+ver,standard(b,broken));
+            expectOverride("E05 malformed or ambiguous installed version "+ver,standard(b,broken),
+                OverrideKind.UNIDENTIFIED_MOD,"기존 한글판 전환");
         }
     }
 
@@ -207,11 +305,14 @@ class VersionMatrix {
         expect("D04 unchanged inputs",ready.eligible(g));
         expect("D04 source replaced",!ready.eligible(state(b,stock(204,101),target(204,110),stamp(a,100))));
         expect("D04 target replaced",!ready.eligible(state(b,stock(204,100),target(204,111),stamp(a,100))));
+        var expired=standard(adjusted(b,26,1L,true,"stable",204L),stamp(a,100));
+        expectOverride("V5 cached expired feed",expired,OverrideKind.EXPIRED_FEED,"모드 업데이트");
+        var withdrawn=standard(adjusted(b,26,END,false,"stable",204L),stamp(a,100));
+        expectBlock("V5 withdrawn",withdrawn);
+        expect("V5 withdrawn invalidates READY",!ready.eligible(withdrawn));
         for(Release offer:List.of(
                 adjusted(b,26,END,true,"beta",204L),
                 adjusted(b,client+1,END,true,"stable",204L),
-                adjusted(b,26,END,false,"stable",204L),
-                adjusted(b,26,1L,true,"stable",204L),
                 adjusted(b,26,END,true,"stable",205L))) {
             expect("D04 same ZIP changed constraints "+offer.getChannel()+"/"+offer.getMinimum()+"/"+
                    offer.getEnabled()+"/"+offer.getExpires()+"/"+offer.getCodes(),!ready.eligible(standard(offer,stamp(a,100))));
@@ -245,32 +346,33 @@ class VersionMatrix {
         }
         for (String file : List.of("unknown.apk", "bad-helper.apk", "mixed.apk")) {
             var stamp=LegacyGCMod.readInstalled(new File(ctx.getFilesDir(),file),entry);
-            expectBlock("GC02 "+file,new GameUiState(entry,source,target,LOCAL,stamp));
+            expectOverride("GC02 "+file,new GameUiState(entry,source,target,LOCAL,stamp),
+                OverrideKind.UNIDENTIFIED_MOD,"기존 한글판 전환");
         }
+    }
+
+    static GameEntry gcEntry(Release gcRelease) {
+        return new GameEntry("girlscreation-r18","걸즈 크리에이션 R","FANZA R18","GCCanvas v1.0.9-ko",
+            gcSourcePkg,gcTargetPkg,gcApp,"bundled/LemonLoader-v0.7.4-android.4-Android-arm64.zip","",
+            true,"",gcDll,gcDllSha,gcModSha,gcLoader,Map.of(gcDllSha,"1.0.9"),
+            gcArtifact,Set.of(gcDll),gcSigner,gcRelease,null);
     }
 
     static void gcCanvasChecks(int client, boolean migrationOnly) {
         var gcRelease=new Release(1,"1.0.9",6660143L,gcModSha,Map.of(gcDll,gcDllSha),END,
             Set.of(144L),"6000.3.8f1",28,true,"GCCanvas Android R18","stable",GC_MOD_ID);
-        var gcEntry=new GameEntry("girlscreation-r18","걸즈 크리에이션 R","FANZA R18","GCCanvas v1.0.9-ko",
-            gcSourcePkg,gcTargetPkg,gcApp,"bundled/LemonLoader-v0.7.4-android.4-Android-arm64.zip","",
-            true,"",gcDll,gcDllSha,gcModSha,gcLoader,Map.of(gcDllSha,"1.0.9"),
-            gcArtifact,Set.of(gcDll),gcSigner,gcRelease,null);
+        var gcEntry=gcEntry(gcRelease);
         var gcSrc=new InstalledPkgInfo(gcSourcePkg,"1.6.3",144L,"in",false,300L,Set.of(gcSigner),gcApp,"6000.3.8f1");
         var gcTgt=new InstalledPkgInfo(gcTargetPkg,"1.6.3",144L,"out",false,310L,Set.of(LOCAL),gcApp,"6000.3.8f1");
         var gcStamp=new BuildStamp(gcDllSha,"1.0.9",GC_ID,gcModSha,gcLoader,300L,GC_MOD_ID);
         expect("GC01 fresh R18 install",decision(new GameUiState(gcEntry,gcSrc,null,LOCAL,null)).equals("한글판 만들기"));
-        expectBlock(client==28?"GC02 legacy or unreadable mod fail-closed":"GC02 unreadable mod",
-            new GameUiState(gcEntry,gcSrc,gcTgt,LOCAL,null));
+        expectOverride("GC02 unreadable mod",new GameUiState(gcEntry,gcSrc,gcTgt,LOCAL,null),
+            OverrideKind.UNIDENTIFIED_MOD,"기존 한글판 전환");
         if (migrationOnly) {
             gcMigration(gcEntry,gcSrc,gcTgt);
             return;
         }
-        var gcNeedNext=gcEntry.copy(gcEntry.getId(),gcEntry.getName(),gcEntry.getEdition(),gcEntry.getModVersion(),
-            gcEntry.getSourcePackage(),gcEntry.getTargetPackage(),gcEntry.getTargetAppName(),gcEntry.getLoaderAsset(),
-            gcEntry.getModAsset(),gcEntry.getRemoveOtherAbis(),gcEntry.getVpnHint(),gcEntry.getDllPath(),
-            gcEntry.getDllSha(),gcEntry.getModSha(),gcEntry.getLoaderSha(),gcEntry.getVersions(),gcEntry.getArtifact(),
-            gcEntry.getAllowed(),gcEntry.getSourceCert(),adjusted(gcRelease,client+1,END,true,"stable",144L),null);
+        var gcNeedNext=gcEntry(adjusted(gcRelease,client+1,END,true,"stable",144L));
         expectBlock("GC03 next patcher required on "+client,new GameUiState(gcNeedNext,gcSrc,null,LOCAL,null));
         var gcWrongUnity=new InstalledPkgInfo(gcSourcePkg,"1.6.3",144L,"in",false,300L,Set.of(gcSigner),gcApp,"2021.3.43f1");
         expectBlock("GC04 wrong Unity version blocked",new GameUiState(gcEntry,gcWrongUnity,null,LOCAL,null));
@@ -378,6 +480,7 @@ class VersionMatrix {
     public static void main(String[] args) throws Exception {
         var f=Arrays.asList(args).iterator();
         int code=Integer.parseInt(f.next());
+        previous=code<30;
         ctx=new Context(new File(f.next()));
         loader=f.next();dll=f.next();signer=f.next();sourcePkg=f.next();targetPkg=f.next();app=f.next();
         gcLoader=f.next();gcDll=f.next();gcDllSha=f.next();gcModSha=f.next();gcSigner=f.next();
@@ -391,6 +494,7 @@ class VersionMatrix {
                 System.out.println("Historical signatures verified. Expiry shifted for isolated tests only.");
             }
             mixed(code);
+            if (!previous) feedChecks();
             if(code>=28){
                 sources();
                 receipts();

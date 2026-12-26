@@ -15,6 +15,7 @@ import org.bouncycastle.cert.jcajce.JcaX509CertificateConverter
 import org.bouncycastle.cert.jcajce.JcaX509v3CertificateBuilder
 import org.bouncycastle.operator.jcajce.JcaContentSignerBuilder
 import java.io.File
+import java.io.FileOutputStream
 import java.math.BigInteger
 import java.security.KeyPairGenerator
 import java.security.KeyStore
@@ -33,11 +34,17 @@ class ApkFinalizer(private val context: Context) {
 
     fun getLocalSignerCertSha256(): String? {
         if (!keyStoreFile.isFile) return null
+        val path = keyStoreFile.absolutePath
+        val mtime = keyStoreFile.lastModified()
+        val length = keyStoreFile.length()
+        cachedSigner?.let {
+            if (it.path == path && it.mtime == mtime && it.length == length) return it.sha256
+        }
         return runCatching {
             val ks = KeyStore.getInstance("PKCS12")
             keyStoreFile.inputStream().use { ks.load(it, keyPass) }
             val cert = ks.getCertificate(keyAlias) as? X509Certificate ?: return null
-            sha256Hex(cert.encoded)
+            sha256Hex(cert.encoded).also { cachedSigner = SignerCache(path, mtime, length, it) }
         }.getOrNull()
     }
 
@@ -55,6 +62,9 @@ class ApkFinalizer(private val context: Context) {
     }
 
     companion object {
+        private data class SignerCache(val path: String, val mtime: Long, val length: Long, val sha256: String)
+        @Volatile private var cachedSigner: SignerCache? = null
+
         fun sha256Hex(bytes: ByteArray): String {
             val digest = MessageDigest.getInstance("SHA-256").digest(bytes)
             val sb = StringBuilder(digest.size * 2)
@@ -94,8 +104,13 @@ class ApkFinalizer(private val context: Context) {
         ks.setKeyEntry(keyAlias, kp.private, keyPass, arrayOf(cert))
         keyStoreFile.parentFile?.mkdirs()
         val tmp = File(keyStoreFile.parentFile, keyStoreFile.name + ".tmp")
-        tmp.outputStream().use { ks.store(it, keyPass) }
-        check(tmp.renameTo(keyStoreFile)) { "Failed to persist signing keystore" }
+        try {
+            FileOutputStream(tmp).use { ks.store(it, keyPass); it.fd.sync() }
+            android.system.Os.rename(tmp.path, keyStoreFile.path)
+            cachedSigner = null
+        } finally {
+            tmp.delete()
+        }
         return kp.private to cert
     }
 
@@ -171,7 +186,7 @@ class ApkFinalizer(private val context: Context) {
 
                 val manifestEl = manifest.manifestElement
                 if (manifestEl != null) {
-                    if(targetPkg=="jp.co.fanzagames.lilyange.mod" || targetPkg=="jp.co.fanzagames.girlscreationr.mod") {
+                    if (isCoexistence) {
                         val queries=manifestEl.listElements("queries").firstOrNull() ?: manifestEl.newElement("queries")
                         if(queries.listElements("package").none{it.searchAttributeByResourceId(0x01010003)?.valueAsString=="kr.kopatcher.app"}){
                             queries.newElement("package").getOrCreateAndroidAttribute("name",0x01010003)
@@ -285,61 +300,64 @@ class ApkFinalizer(private val context: Context) {
         val patchResult = buildManifestAndLabelReplacements(unsignedApk, appLabel, sourcePackage)
         val replacements = patchResult.replacements
         val alignedApk = File(unsignedApk.parentFile, "aligned.apk")
-        val aligner = ZipAligner.apkAligner().apply {
-            setFileAlignment(ZipAligner.PREDICATE_NATIVE_LIBS, 16384)
-        }
-        val archive = ArchiveFile(unsignedApk)
         try {
-            val sources = archive.inputSources
-                .filterNot { src ->
-                    if (src.alias == "assets/kopatcher/build.json") return@filterNot true
-                    val upper = src.alias.uppercase(Locale.ROOT)
-                    upper.startsWith("META-INF/") && (
-                        upper == "META-INF/MANIFEST.MF" ||
-                            upper.endsWith(".SF") ||
-                            upper.endsWith(".RSA") ||
-                            upper.endsWith(".DSA") ||
-                            upper.endsWith(".EC") ||
-                            upper.substringAfter("META-INF/").startsWith("SIG-")
-                        )
-                }
-                .map { src ->
-                    replacements[src.alias]?.let { bytes ->
-                        ByteInputSource(bytes, src.alias).apply { method = src.method }
-                    } ?: src
-                }
-                .plus(ByteInputSource(buildInfo, "assets/kopatcher/build.json"))
-                .toTypedArray()
-
-            ApkFileWriter(alignedApk, sources).use { writer ->
-                writer.zipAligner = aligner
-                writer.write()
+            val aligner = ZipAligner.apkAligner().apply {
+                setFileAlignment(ZipAligner.PREDICATE_NATIVE_LIBS, 16384)
             }
+            val archive = ArchiveFile(unsignedApk)
+            try {
+                val sources = archive.inputSources
+                    .filterNot { src ->
+                        if (src.alias == "assets/kopatcher/build.json") return@filterNot true
+                        val upper = src.alias.uppercase(Locale.ROOT)
+                        upper.startsWith("META-INF/") && (
+                            upper == "META-INF/MANIFEST.MF" ||
+                                upper.endsWith(".SF") ||
+                                upper.endsWith(".RSA") ||
+                                upper.endsWith(".DSA") ||
+                                upper.endsWith(".EC") ||
+                                upper.substringAfter("META-INF/").startsWith("SIG-")
+                            )
+                    }
+                    .map { src ->
+                        replacements[src.alias]?.let { bytes ->
+                            ByteInputSource(bytes, src.alias).apply { method = src.method }
+                        } ?: src
+                    }
+                    .plus(ByteInputSource(buildInfo, "assets/kopatcher/build.json"))
+                    .toTypedArray()
+
+                ApkFileWriter(alignedApk, sources).use { writer ->
+                    writer.zipAligner = aligner
+                    writer.write()
+                }
+            } finally {
+                archive.close()
+            }
+            unsignedApk.delete()
+
+            val (privateKey, certificate) = loadOrCreateIdentity()
+            signedApk.parentFile?.mkdirs()
+            val signerConfig = ApkSigner.SignerConfig.Builder(
+                keyAlias,
+                privateKey,
+                listOf(certificate),
+            ).build()
+
+            ApkSigner.Builder(listOf(signerConfig))
+                .setInputApk(alignedApk)
+                .setOutputApk(signedApk)
+                .setMinSdkVersion(25)
+                .setV1SigningEnabled(false)
+                .setV2SigningEnabled(true)
+                .setV3SigningEnabled(true)
+                .setV4SigningEnabled(false)
+                .setAlignmentPreserved(true)
+                .build()
+                .sign()
+            return patchResult.notes
         } finally {
-            archive.close()
+            alignedApk.delete()
         }
-
-        val (privateKey, certificate) = loadOrCreateIdentity()
-        signedApk.parentFile?.mkdirs()
-        val signerConfig = ApkSigner.SignerConfig.Builder(
-            keyAlias,
-            privateKey,
-            listOf(certificate),
-        ).build()
-
-        ApkSigner.Builder(listOf(signerConfig))
-            .setInputApk(alignedApk)
-            .setOutputApk(signedApk)
-            .setMinSdkVersion(25)
-            .setV1SigningEnabled(false)
-            .setV2SigningEnabled(true)
-            .setV3SigningEnabled(true)
-            .setV4SigningEnabled(false)
-            .setAlignmentPreserved(true)
-            .build()
-            .sign()
-
-        alignedApk.delete()
-        return patchResult.notes
     }
 }

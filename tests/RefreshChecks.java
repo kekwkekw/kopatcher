@@ -4,6 +4,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import kotlin.Unit;
 import kotlinx.coroutines.Deferred;
+import kr.kopatcher.app.engine.DiagnosticLog;
 import kr.kopatcher.app.model.*;
 import static kr.kopatcher.app.model.RefreshPolicy.Decision.*;
 
@@ -20,6 +21,28 @@ class RefreshChecks {
     static void check(boolean ok, String description) {
         if (!ok) throw new AssertionError(description);
         count++;
+    }
+
+    static void metadataUrls() {
+        String base = "https://raw.githubusercontent.com/kekwkekw/kopatcher/main/channels/patcher/stable.json";
+        long start = 120_000L;
+        check(base.equals(ReleaseChannel.INSTANCE.metadataUrl$app_release(base, false, start)), "cacheable URL");
+        String forced = ReleaseChannel.INSTANCE.metadataUrl$app_release(base, true, start);
+        check((base + "?v=2").equals(forced), "forced minute bucket");
+        check(forced.equals(ReleaseChannel.INSTANCE.metadataUrl$app_release(base, true, start + 59_999L)),
+                "same minute bucket");
+        check((base + "?v=3").equals(ReleaseChannel.INSTANCE.metadataUrl$app_release(base, true, start + 60_000L)),
+                "next minute bucket");
+    }
+
+    static void diagnostics() {
+        check("<app-data>/files/foo".equals(DiagnosticLog.INSTANCE.sanitize("/data/user/0/kr.kopatcher.app/files/foo")),
+                "private data path masked");
+        check("<storage>/Download/a".equals(DiagnosticLog.INSTANCE.sanitize("/storage/emulated/0/Download/a")),
+                "emulated storage path masked");
+        check("<redacted-email>".equals(DiagnosticLog.INSTANCE.sanitize("user@example.com")), "email masked");
+        check("Authorization: <redacted>".equals(DiagnosticLog.INSTANCE.sanitize("Authorization: Bearer secret")),
+                "authorization masked");
     }
 
     static void policy() {
@@ -133,6 +156,8 @@ class RefreshChecks {
     }
 
     public static void main(String[] args) throws InterruptedException {
+        metadataUrls();
+        diagnostics();
         policy();
         display();
         transfers();

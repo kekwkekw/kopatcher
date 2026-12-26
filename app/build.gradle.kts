@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -9,14 +11,28 @@ android {
     compileSdk = 35
     buildToolsVersion = "36.0.0"
     ndkVersion = "27.2.12479018"
-    ndkPath = "C:/Program Files/Unity/Hub/Editor/6000.3.8f1/Editor/Data/PlaybackEngines/AndroidPlayer/NDK"
+    val localProps = Properties().apply {
+        val lp = rootProject.file("local.properties")
+        if (lp.isFile) lp.inputStream().use { load(it) }
+    }
+    if (localProps.getProperty("ndk.dir").isNullOrBlank()) {
+        val resolvedNdkPath = listOfNotNull(
+            providers.gradleProperty("kopatcher.ndkPath").orNull,
+            localProps.getProperty("kopatcher.ndkPath"),
+            System.getenv("ANDROID_NDK_HOME"),
+            System.getenv("ANDROID_NDK_ROOT"),
+        ).firstOrNull { it.isNotBlank() && file(it).isDirectory }
+        if (resolvedNdkPath != null) {
+            ndkPath = resolvedNdkPath
+        }
+    }
 
     defaultConfig {
         applicationId = "kr.kopatcher.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 29
-        versionName = "2.1.4"
+        versionCode = 30
+        versionName = "2.2.0"
 
         ndk {
             abiFilters += "arm64-v8a"
@@ -100,7 +116,6 @@ dependencies {
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-graphics")
     implementation("androidx.compose.material3:material3")
-    implementation("androidx.compose.material:material-icons-extended")
 
     implementation("com.android.tools.build:apksig:8.7.3")
     implementation("com.github.MorpheApp:ARSCLib:9b742c412d")

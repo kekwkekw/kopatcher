@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <paths>
     <files-path name="patched_apks" path="output/" />
+    <files-path name="diag_logs" path="diag/" />
     <cache-path name="cached_apks" path="output/" />
 </paths>

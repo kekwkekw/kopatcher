@@ -1,12 +1,22 @@
 """Record a verified release and its provenance without updating live channels."""
 import argparse,json,hashlib,re
 from pathlib import Path
-from verify import read_signed,verify_archive
+if __package__:
+    from .verify import read_signed, verify_archive
+else:
+    from verify import read_signed, verify_archive
 
 def digest(p):return hashlib.sha256(p.read_bytes()).hexdigest()
 def record(feed,artifact,source,base,folder,stage):
+    if source.resolve() == artifact.resolve():
+        raise ValueError('source must not be the same file as artifact')
+    if source.suffix.lower() == '.apk':
+        raise ValueError('APK binary cannot be recorded as source archive')
     if not re.fullmatch('[a-f0-9]{40}',base):raise ValueError('Use a full source commit')
     env,d=read_signed(feed)
+    source_sha = digest(source)
+    if source_sha == d['sha256']:
+        raise ValueError('sourceSha256 matches artifact sha256')
     if d.get('type')=='patcher':
         if d['package']!='kr.kopatcher.app' or d['channel']!='stable' or feed.name!='stable.json' or artifact.name!='KoPatcher-v'+d['version']+'.apk':
             raise ValueError('Unexpected patcher identity')
@@ -21,7 +31,7 @@ def record(feed,artifact,source,base,folder,stage):
             mvid=uuid.UUID(d['moduleId']).bytes_le
             if dll is None or mvid not in dll:raise ValueError('Module ID absent in assembly')
     path=folder/stage/scope/d['channel']/(str(d['serial'])+'.json')
-    data=(json.dumps(dict(stage=stage,sourceBase=base,sourceFile=source.name,sourceSha256=digest(source),
+    data=(json.dumps(dict(stage=stage,sourceBase=base,sourceFile=source.name,sourceSha256=source_sha,
              artifact=artifact.name,metadata=d,signed=env),ensure_ascii=False,indent=2)+'\n').encode()
     path.parent.mkdir(parents=True,exist_ok=True)
     if path.exists():

@@ -1,0 +1,57 @@
+name: Verify
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: '0 0 * * 1'
+  workflow_dispatch:
+
+jobs:
+  feeds-and-tools:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install cryptography
+      - run: python -B tools/verify.py --check-live --warn-days 45
+      - run: python -B tests/tools_checks.py
+
+  kotlin-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install cryptography
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.8.0'
+      - run: gradle :app:compileReleaseKotlin :app:compileReleaseJavaWithJavac --no-daemon --console=plain
+      - name: Resolve release classpath
+        shell: bash
+        run: |
+          cache="${GRADLE_USER_HOME:-$HOME/.gradle}/caches/modules-2/files-2.1"
+          latest_jar() {
+            find "$cache/$1" -type f -name "$2" ! -name '*-sources.jar' ! -name '*-javadoc.jar' | sort -V | tail -n 1
+          }
+          stdlib=$(latest_jar org.jetbrains.kotlin/kotlin-stdlib 'kotlin-stdlib-2.*.jar')
+          coroutines=$(latest_jar org.jetbrains.kotlinx/kotlinx-coroutines-core-jvm 'kotlinx-coroutines-core-jvm-*.jar')
+          android="$ANDROID_HOME/platforms/android-35/android.jar"
+          test -f "$stdlib" && test -f "$coroutines" && test -f "$android" || exit 1
+          CP="app/build/tmp/kotlin-classes/release:app/build/intermediates/javac/release/compileReleaseJavaWithJavac/classes"
+          echo "CP=$CP:$android:$stdlib:$coroutines" >> "$GITHUB_ENV"
+      - run: java -cp "$CP" tests/ReleaseChecks.java
+      - run: java -cp "$CP" tests/EngineChecks.java
+      - run: java -cp "$CP" tests/RefreshChecks.java
+      - run: java -cp "$CP" tests/UnityWatchChecks.java
+      - run: python -B tests/reclaim_checks.py --classpath "$CP"
+      - run: python -B tests/version_matrix.py --classpath "$CP"

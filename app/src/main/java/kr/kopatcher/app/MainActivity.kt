@@ -1,8 +1,11 @@
 package kr.kopatcher.app
 
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import android.util.Log
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -22,6 +25,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import androidx.lifecycle.lifecycleScope
+import kr.kopatcher.app.engine.DiagnosticLog
 import kr.kopatcher.app.engine.Job
 import kr.kopatcher.app.engine.PatchWorkerService
 import kr.kopatcher.app.model.*
@@ -38,21 +42,34 @@ class MainActivity : ComponentActivity() {
     private var scan by mutableIntStateOf(0)
     private var busy by mutableStateOf(false)
     private var jobError by mutableStateOf<String?>(null)
+    private var gameErrors by mutableStateOf(emptyMap<String, String>())
     private var launchWarning by mutableStateOf<GameUiState?>(null)
     private val canChange get()=!busy && jobError==null
     private var note by mutableStateOf("")
     private var progress by mutableStateOf("")
     private var legacy by mutableStateOf(false)
     private var recovery by mutableStateOf<GameUiState?>(null)
+    private var pendingOverride by mutableStateOf<GameUiState?>(null)
     private var auto:String?=null
     private var requestedGame:String?=null
     private var foreground=false
+    private var foregroundState by mutableStateOf(false)
+    private var hasDiagLog by mutableStateOf(false)
+    private var autoOpenedPatcherApk by mutableStateOf<String?>(null)
     private var installAllowed by mutableStateOf(false)
     private var observer:kotlinx.coroutines.Job?=null
     private var verify:kotlinx.coroutines.Job?=null
+    private var pendingStartAfterPerm: GameUiState? = null
+    private val notifPermLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { _ ->
+        pendingStartAfterPerm?.let {
+            pendingStartAfterPerm = null
+            startPatchNow(it)
+        }
+    }
 
     override fun onCreate(state:Bundle?) {
         super.onCreate(state)
+        autoOpenedPatcherApk=state?.getString("autoOpenedPatcherApk")
         setContent {
             MaterialTheme(colorScheme=lightColorScheme(primary=Color(0xff3651AA),background=Color(0xffF4F6FB))) {
                 Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background) {
@@ -65,9 +82,25 @@ class MainActivity : ComponentActivity() {
                             }){Text("실행")}},
                             dismissButton={TextButton(onClick={launchWarning=null}){Text("취소")}})
                     }
+                    pendingOverride?.let { g ->
+                        val warnings = g.overrideWarnings
+                        AlertDialog(onDismissRequest={pendingOverride=null},title={Text(warnings.first().title)},
+                            text={Text(warnings.joinToString("\n\n") { it.message })},
+                            confirmButton={TextButton(enabled=canChange,onClick={
+                                pendingOverride=null
+                                begin(g)
+                            }){Text("계속")}},
+                            dismissButton={TextButton(onClick={pendingOverride=null}){Text("취소")}})
+                    }
                     recovery?.let { g->
+                        val warnings = g.overrideWarnings.filter {
+                            it.kind == OverrideKind.EXPIRED_FEED || it.kind == OverrideKind.UNITY_PATCH_DRIFT
+                        }
                         AlertDialog(onDismissRequest={recovery=null},title={Text("한글판 복구")},
-                            text={Text("현재 원본과 검증된 모드 "+g.entry.version+"로 한글판을 다시 만듭니다. 손상된 모드 캐시는 다시 받습니다. 원본 게임, 설정과 서명 키는 삭제하지 않습니다. 설치 후 게임을 완전히 종료하고 재실행하세요.")},
+                            text={Text(buildString {
+                                append("현재 원본과 검증된 모드 "+g.entry.version+"로 한글판을 다시 만듭니다. 손상된 모드 캐시는 다시 받습니다. 원본 게임, 설정과 서명 키는 삭제하지 않습니다. 설치 후 게임을 완전히 종료하고 재실행하세요.")
+                                warnings.forEach { append("\n\n").append(it.message) }
+                            })},
                             confirmButton={TextButton(enabled=canChange,onClick={
                                 recovery=null
                                 begin(g)
@@ -95,8 +128,38 @@ class MainActivity : ComponentActivity() {
                         if(legacy) Text("이전 설치기의 작업 기록을 보관했습니다. 새 설치에는 사용하지 않습니다.")
                         Text("업데이트 후 게임을 한 번 실행하세요. 실행 기록은 기기에만 저장됩니다. 패치기를 지우면 한글판 업데이트에 필요한 서명 키가 사라질 수 있습니다.",
                             style=MaterialTheme.typography.bodySmall)
+                        if(hasDiagLog) TextButton(onClick={shareDiagnosticLog()}){Text("진단 로그 공유")}
                     }
                 }
+            }
+        }
+    }
+
+    override fun onSaveInstanceState(outState:Bundle) {
+        outState.putString("autoOpenedPatcherApk",autoOpenedPatcherApk)
+        super.onSaveInstanceState(outState)
+    }
+
+    private fun shareDiagnosticLog() {
+        lifecycleScope.launch {
+            try {
+                val exportFile=withContext(Dispatchers.IO){
+                    DiagnosticLog.writeExportFile(this@MainActivity,games)
+                }
+                if(!foreground)return@launch
+                if(exportFile==null){
+                    note="공유할 진단 로그가 없습니다."
+                    return@launch
+                }
+                val uri=FileProvider.getUriForFile(this@MainActivity,"$packageName.fileprovider",exportFile)
+                val send=Intent(Intent.ACTION_SEND).setType("text/plain")
+                    .putExtra(Intent.EXTRA_STREAM,uri)
+                    .putExtra(Intent.EXTRA_SUBJECT,"KoPatcher 진단 로그")
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                launchIntent(Intent.createChooser(send,"진단 로그 공유"))
+            }catch(e:Exception){
+                if(e is CancellationException)throw e
+                note="진단 로그를 공유할 수 없습니다."
             }
         }
     }
@@ -121,7 +184,7 @@ class MainActivity : ComponentActivity() {
         return due || state.expired
     }
 
-    @Composable private fun status(state:FeedState,due:Boolean,label:String,retry:()->Unit){
+    @Composable private fun status(state:FeedState,due:Boolean,label:String,retryEnabled:Boolean = !busy,retry:()->Unit){
         val stamp=remember(state.checked){
             if(state.checked<=0L)"확인 기록 없음"
             else "마지막 확인 "+SimpleDateFormat("yyyy.MM.dd HH:mm:ss",Locale.KOREA).format(Date(state.checked))
@@ -136,30 +199,61 @@ class MainActivity : ComponentActivity() {
         val warning=!state.checking && (state.error.isNotBlank() || due)
         Text(message+" · "+stamp,style=MaterialTheme.typography.bodySmall,
             color=if(warning)Color(0xff913821) else Color(0xff496187))
-        if(warning) TextButton(enabled=!busy,onClick=retry){Text("다시 시도")}
+        if(warning) TextButton(enabled=retryEnabled,onClick=retry){Text("다시 시도")}
     }
 
     @Composable private fun patcherCard(){
         val feed=feeds[FeedKey.APP]
-        val next=feed.app
+        val published=feed.app
+        val dl=feeds.patcherDownload
         val due=expired(feed)
-        Text("패치기  "+BuildConfig.VERSION_NAME+"     공개  "+(next?.version ?: "—"))
+        Text("패치기  "+BuildConfig.VERSION_NAME+"     공개  "+(published?.version ?: "—"))
         val label=when {
-            next==null -> "목록 확인 대기"
-            !next.enabled -> "패치기 배포 일시 중지"
-            next.newer -> "패치기 업데이트 가능"
-            next.code==BuildConfig.VERSION_CODE.toLong() -> "패치기 최신 버전"
+            published==null -> "목록 확인 대기"
+            !published.enabled -> "패치기 배포 일시 중지"
+            published.newer -> "패치기 업데이트 가능"
+            published.code==BuildConfig.VERSION_CODE.toLong() -> "패치기 최신 버전"
             else -> "공개판보다 높은 패치기 사용 중"
         }
         status(feed,due,label){feeds.refresh(this,null,FeedKey.APP,true,"retry")}
-        if(next?.newer==true && !due && feed.confirmed){
-            Card(Modifier.fillMaxWidth()){
-                Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
-                    Text("패치기 "+next.version+" 업데이트",fontWeight=FontWeight.Bold)
-                    Text(next.summary)
-                    if(!installAllowed) Text("패치기에서 직접 업데이트하려면 이 앱의 설치 권한이 필요합니다. 설정 후 돌아와 ‘패치기 업데이트’를 누르세요.")
-                    Button(enabled=canChange,onClick={upgrade(next)}){
-                        Text(if(installAllowed)"패치기 업데이트" else "앱 설치 권한 설정")
+        val offer=published?.takeIf{it.newer && !due && feed.confirmed}
+        val next=when(dl){
+            is PatcherDownloadState.Running -> dl.target
+            is PatcherDownloadState.Failed -> offer ?: dl.target
+            else -> offer ?: return
+        }
+        Card(Modifier.fillMaxWidth()){
+            Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+                Text("패치기 "+next.version+" 업데이트",fontWeight=FontWeight.Bold)
+                Text(next.summary)
+                when {
+                    dl is PatcherDownloadState.Running -> {
+                        val received=dl.received
+                        val total=dl.total
+                        LinearProgressIndicator(
+                            progress={if(total>0L)(received.toFloat()/total.toFloat()).coerceIn(0f,1f) else 0f},
+                            modifier=Modifier.fillMaxWidth())
+                        Text("패치기 다운로드 중 (${received / (1024 * 1024)} / ${(total / (1024 * 1024)).coerceAtLeast(1)} MB)")
+                    }
+                    dl is PatcherDownloadState.Ready && dl.target==next -> {
+                        LaunchedEffect(dl,foregroundState) {
+                            if(foregroundState && foreground && autoOpenedPatcherApk!=dl.apk.path){
+                                autoOpenedPatcherApk=dl.apk.path
+                                openInstaller(dl.apk)
+                            }
+                        }
+                        Button(enabled=canChange,onClick={openInstaller(dl.apk)}){Text("다운로드 완료 · 설치 열기")}
+                    }
+                    dl is PatcherDownloadState.Failed -> {
+                        Text(dl.message,color=MaterialTheme.colorScheme.error)
+                        Button(enabled=canChange && !feed.checking && next==published && next.newer,
+                            onClick={upgrade(next)}){Text("다시 시도")}
+                    }
+                    else -> {
+                        if(!installAllowed) Text("패치기에서 직접 업데이트하려면 이 앱의 설치 권한이 필요합니다. 설정 후 돌아와 ‘패치기 업데이트’를 누르세요.")
+                        Button(enabled=canChange,onClick={upgrade(next)}){
+                            Text(if(installAllowed)"패치기 업데이트" else "앱 설치 권한 설정")
+                        }
                     }
                 }
             }
@@ -181,7 +275,8 @@ class MainActivity : ComponentActivity() {
         val feed=feeds[key]
         val due=expired(feed)
         val active=g.source!=null || g.modded!=null
-        val ready=jobError==null && !feed.checking && !due && g.blocked==null && e.release?.channel==channel
+        val gameCanChange = canChange && gameErrors[e.id] == null
+        val ready = jobError == null && gameErrors[e.id] == null && g.blocked == null && e.release?.channel == channel
         val candidate=record?.takeIf{ready && it.eligible(g) && it.channel==channel}
         var valid by remember(candidate,scan){mutableStateOf<Boolean?>(null)}
         LaunchedEffect(candidate,scan,busy){
@@ -195,6 +290,7 @@ class MainActivity : ComponentActivity() {
         Card(colors=CardDefaults.cardColors(containerColor=Color.White),modifier=Modifier.fillMaxWidth()){
             Column(Modifier.padding(18.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
                 Text(e.name,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)
+                gameErrors[e.id]?.let { Text(it, color = Color(0xff913821)) }
                 Text("원본  "+(g.source?.versionName ?: "미설치")+"     한글판  "+(g.modded?.versionName ?: "미설치"))
                 if(active){
                     val available=e.release?.version ?: "—"
@@ -208,15 +304,16 @@ class MainActivity : ComponentActivity() {
                     receipts[e.id]?.let{Text(it,style=MaterialTheme.typography.bodyMedium,color=Color(0xff334566))}
                 }
                 if(g.modded!=null){
-                    OutlinedButton(modifier=Modifier.fillMaxWidth(),onClick={
+                    OutlinedButton(modifier=Modifier.fillMaxWidth(),enabled=gameCanChange,onClick={
                         if(g.signature==Signature.MATCH)launchIntent(packageManager.getLaunchIntentForPackage(e.targetPackage))
                         else launchWarning=g
                     }){Text("한글판 실행")}
                 }
                 if(active){
-                    status(feed,due,if(g.current)"제공 버전과 일치" else "목록 확인 완료"){
+                    status(feed,due,if(g.current)"제공 버전과 일치" else "목록 확인 완료",gameCanChange){
                         feeds.refresh(this@MainActivity,base.entry,key,true,"retry")
                     }
+                    g.sourceAdvisory?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Color(0xff3651AA)) }
                     if(e.release!=null && !g.current && feed.confirmed && e.release.enabled)
                         Text(e.release.summary,style=MaterialTheme.typography.bodySmall)
                     if(e.release==null && e.modAsset.isNotEmpty() && channel=="stable")
@@ -236,18 +333,20 @@ class MainActivity : ComponentActivity() {
                 }
                 if(canContinue && !installAllowed)
                     Text("설치 파일이 준비됐습니다. 이 앱의 설치 권한을 허용한 뒤 돌아와 ‘설치 계속’을 누르세요.")
-                if(canContinue) Button(modifier=Modifier.fillMaxWidth(),enabled=!busy,onClick={install(candidate)}){
+                if(canContinue) Button(modifier=Modifier.fillMaxWidth(),enabled=gameCanChange,onClick={install(candidate)}){
                     Text(if(installAllowed)"설치 계속" else "앱 설치 권한 설정")
                 }
-                if(ready && record?.state!="RUNNING" && (candidate==null || valid!=null)){
+                if(ready && !feed.checking && record?.state!="RUNNING" && (candidate==null || valid!=null)){
                     if(g.current && !canContinue)
-                        TextButton(enabled=canChange,onClick={recovery=g}){Text("한글판 복구")}
+                        TextButton(enabled=gameCanChange,onClick={recovery=g}){Text("한글판 복구")}
                     else if(!canContinue)
-                        Button(modifier=Modifier.fillMaxWidth(),enabled=canChange,onClick={begin(g)}){Text(g.action)}
+                        Button(modifier=Modifier.fillMaxWidth(),enabled=gameCanChange,onClick={
+                            if(g.overrideWarnings.isNotEmpty())pendingOverride=g else begin(g)
+                        }){Text(g.action)}
                     else if(g.modded!=null)
-                        TextButton(enabled=canChange,onClick={recovery=g}){Text("한글판 다시 만들기")}
+                        TextButton(enabled=gameCanChange,onClick={recovery=g}){Text("한글판 다시 만들기")}
                 }
-                if(active) TextButton(enabled=!busy,onClick={
+                if(active) TextButton(enabled=gameCanChange,onClick={
                     val next=if(channel=="stable")"beta" else "stable"
                     getSharedPreferences("channels",0).edit().putString(e.id,next).apply()
                     channels[e.id]=next
@@ -263,23 +362,9 @@ class MainActivity : ComponentActivity() {
             launchIntent(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:$packageName")))
             return
         }
-        verifyInForeground("패치기 다운로드 및 서명 확인 중") {
-            try {
-                val apk=withContext(Dispatchers.IO){PatcherUpdate.download(this@MainActivity,next,feeds)}
-                val current=feeds[FeedKey.APP]
-                check(current.confirmed && current.app==next && next.newer)
-                note=""
-                if(foreground && verify===coroutineContext[kotlinx.coroutines.Job])openInstaller(apk)
-            }catch(e:Exception){
-                if(e is CancellationException)throw e
-                ensureActive()
-                note=feeds[FeedKey.APP].patcherChangeNotice(next) ?: when(e){
-                    is PatcherUpdate.StorageException -> "패치기 저장 공간이 부족합니다. 공간을 확보한 뒤 다시 시도하세요."
-                    is java.io.IOException -> "패치기 다운로드 실패 · 연결과 저장 공간을 확인한 뒤 다시 시도하세요."
-                    else -> "패치기 검증 실패 · 기존 설치를 유지합니다. 업데이트를 다시 확인하세요."
-                }
-            }
-        }
+        note=""
+        autoOpenedPatcherApk=null
+        feeds.startPatcherDownload(this,next)
     }
     private fun openInstaller(file:File){
         val uri=FileProvider.getUriForFile(this,"$packageName.fileprovider",file)
@@ -289,9 +374,16 @@ class MainActivity : ComponentActivity() {
     private fun launchIntent(intent:Intent?) {
         runCatching{startActivity(checkNotNull(intent))}.onFailure{note="열 수 없습니다. 앱과 권한을 확인해 주세요."}
     }
-    override fun onResume(){ super.onResume();foreground=true;installAllowed=canInstall();observe(resume=true) }
+    override fun onResume(){
+        super.onResume()
+        foreground=true
+        foregroundState=true
+        installAllowed=canInstall()
+        observe(resume=true)
+    }
     override fun onPause(){
         foreground=false
+        foregroundState=false
         auto=null
         requestedGame=null
         observer?.cancel()
@@ -328,13 +420,25 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun begin(g:GameUiState) {
-        if(!canChange || !foreground)return
+        if(!canChange || !foreground || gameErrors[g.entry.id]!=null)return
         val key=key(g.entry.id)
         val current=games.find{it.entry.id==g.entry.id}?.let(::selected)
         if(feeds[key].checking || g!=current || g.blocked!=null || g.entry.release?.channel!=key.channel){
             note="설치 정보가 변경됐습니다. 확인 후 다시 선택하세요."
             return
         }
+        if (Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED &&
+            !getSharedPreferences("ui_prefs", 0).getBoolean("notif_prompted", false)) {
+            getSharedPreferences("ui_prefs", 0).edit().putBoolean("notif_prompted", true).apply()
+            pendingStartAfterPerm = g
+            notifPermLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+            return
+        }
+        startPatchNow(g)
+    }
+
+    private fun startPatchNow(g: GameUiState) {
         val id=UUID.randomUUID().toString()
         busy=true;note="";auto=id;requestedGame=g.entry.id
         try {
@@ -358,10 +462,14 @@ class MainActivity : ComponentActivity() {
                 var wait=0
                 var scanned=false
                 while(isActive && foreground){
-                    val snapshot=withContext(Dispatchers.IO){Job.snapshot(c,entries)}
+                    val (snapshot,logAvailable)=withContext(Dispatchers.IO){
+                        Job.snapshot(c,entries) to File(filesDir,"last_patch.log").isFile
+                    }
+                    hasDiagLog=logAvailable
                     val (records,alive,error)=snapshot
                     jobError=error
-                    if(error==null && !scanned && issued!=null && records[requested]?.id!=issued && !alive && wait++<20){
+                    gameErrors=snapshot.gameErrors
+                    if(error==null && !scanned && issued!=null && records[requested]?.id!=issued && !alive && wait++<40){
                         delay(350)
                         continue
                     }
@@ -373,6 +481,7 @@ class MainActivity : ComponentActivity() {
                         }
                         games=local
                         receipts=history
+                        if (!alive) withContext(Dispatchers.IO) { Job.reclaimStorage(c, entries, local) }
                         entries.forEach{channels[it.id]=ReleaseChannel.channel(c,it.id)}
                         scan++
                         Log.i("KoRefresh","local packages, jobs and receipts read")
@@ -389,7 +498,7 @@ class MainActivity : ComponentActivity() {
                     if(error!=null)break
                     if(issued!=null && terminal?.id!=issued)
                         note="새 설치 파일을 만들지 못했습니다. 게임 카드에서 작업 상태를 확인하세요."
-                    if(issued!=null && terminal?.id==issued && eligibleNow(terminal) && canInstall()) install(terminal)
+                    if(issued!=null && terminal?.id==issued && eligibleNow(terminal) && canInstall()) install(terminal, justCompleted = true)
                     break
                 }
             }catch(t:Exception){
@@ -401,12 +510,12 @@ class MainActivity : ComponentActivity() {
 
     private fun eligibleNow(job:Job):Boolean {
         val key=key(job.game)
-        return job.channel==key.channel && !feeds[key].checking &&
+        return job.channel==key.channel && gameErrors[job.game]==null &&
             job.eligible(games.find{it.entry.id==job.game}?.let(::selected))
     }
 
     private fun canInstall()=packageManager.canRequestPackageInstalls()
-    private fun install(job:Job) {
+    private fun install(job: Job, justCompleted: Boolean = false) {
         if(!canChange || !foreground || !eligibleNow(job))return
         if(!canInstall()){
             launchIntent(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:$packageName")))
@@ -417,8 +526,12 @@ class MainActivity : ComponentActivity() {
                 val file=job.apk(this@MainActivity)
                 val selectedGame=selected(games.single{it.entry.id==job.game})
                 withContext(Dispatchers.IO){
-                    check(job.validFile(this@MainActivity))
-                    BuildStamp.verify(this@MainActivity,file,selectedGame,job.id)
+                    val fastMatch = justCompleted && file.isFile && job.apkSize > 0L &&
+                        file.length() == job.apkSize && file.lastModified() == job.apkMtime
+                    if (!fastMatch) {
+                        check(job.validFile(this@MainActivity))
+                        BuildStamp.verify(this@MainActivity,file,selectedGame,job.id)
+                    }
                     // After the expensive file checks, re-read only this game's live state.
                     val current=inspect(job.game)
                     check(Job.read(this@MainActivity,job.game)==job &&

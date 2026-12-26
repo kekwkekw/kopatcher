@@ -6,9 +6,10 @@ import android.content.pm.PackageManager
 import android.os.Build
 import kr.kopatcher.app.engine.ApkFinalizer
 import kr.kopatcher.app.engine.UnityVersionReader
+import java.io.File
 import org.json.JSONObject
 
-data class GameEntry(
+data class GameEntry @JvmOverloads constructor(
     val id: String,
     val name: String,
     val edition: String,
@@ -24,6 +25,7 @@ data class GameEntry(
     val versions: Map<String, String>,
     val artifact:String, val allowed:Set<String>, val sourceCert:String,
     val release:Release?=null, val unavailable:String?=null,
+    val minPatcher: Int = 24,
 ) {
     val version get()=release?.version ?: versions.getValue(dllSha)
     val identity get()=listOf(id,version,modSha,loaderSha,dllSha,targetPackage,targetAppName,release?.moduleId,"production-v2").joinToString("|")
@@ -40,6 +42,9 @@ data class InstalledPkgInfo @JvmOverloads constructor(
     val appName: String? = null, val unity:String?=null,
     val engineInputs:Boolean=true,
 )
+
+enum class OverrideKind { UNIDENTIFIED_MOD, DOWNGRADE_CHANNEL, DIFFERENT_SAME_VERSION, UNITY_PATCH_DRIFT, EXPIRED_FEED }
+data class OverrideConfirm(val kind: OverrideKind, val title: String, val message: String)
 
 data class GameUiState(
     val entry: GameEntry,
@@ -66,29 +71,63 @@ data class GameUiState(
         modded.versionCode > source.versionCode -> "한글판이 더 최신입니다. 원본 게임을 업데이트해 주세요."
         signature == Signature.UNKNOWN -> "서명을 확인하지 못했습니다. 기존 설치기를 유지하고 서명을 다시 확인해 주세요."
         signature == Signature.MISMATCH -> "기존 한글판의 서명이 다릅니다. 처음 사용한 설치기와 키가 필요합니다. 삭제하면 기기 데이터가 사라질 수 있습니다."
-        installed == null || installed.version == null -> "내장 모드를 확인할 수 없어 덮어쓰기를 보류했습니다."
-        // An identified predecessor is a different product, not a higher GCCanvas version.
-        installed.legacyGCMod -> null
-        !ReleaseChannel.versionFormat.matches(installed.version) -> "설치된 모드 버전을 확인할 수 없어 덮어쓰기를 보류했습니다."
-        installed.version==entry.version && installed.moduleId!=null && entry.release.moduleId!=null &&
-            installed.moduleId!=entry.release.moduleId -> "같은 버전의 모듈 정보가 다릅니다. 설치 경로와 채널을 확인하세요."
-        higher(installed.version,entry.version) || (installed.version==entry.version &&
-            (installed.sha!=entry.dllSha || (installed.modSha!=null && installed.modSha!=entry.modSha))) ->
-            "설치된 모드가 더 최신이거나 같은 버전의 다른 구성입니다. 덮어쓰지 않습니다. 채널을 확인해 주세요."
         else -> null
     }
+    val overrideWarnings: List<OverrideConfirm> get() {
+        if (blocked != null) return emptyList()
+        return buildList {
+            if (modded != null && signature == Signature.MATCH) {
+                if (installed == null || installed.version == null ||
+                    (!installed.legacyGCMod && !ReleaseChannel.versionFormat.matches(installed.version))) {
+                    add(OverrideConfirm(OverrideKind.UNIDENTIFIED_MOD, "기존 한글판 전환 확인",
+                        "이 기기의 서명 키로 만든 한글판이지만 내장 모드를 식별할 수 없습니다. ${entry.version} 버전으로 덮어쓰시겠습니까? 기존 게임 데이터와 서명 키는 유지됩니다."))
+                } else if (!installed.legacyGCMod && higher(installed.version, entry.version)) {
+                    val ch = if (entry.release?.channel == "stable") "안정판" else "시험판"
+                    add(OverrideConfirm(OverrideKind.DOWNGRADE_CHANNEL, "$ch 전환 확인",
+                        "현재 설치된 모드(${installed.version})보다 낮은 버전(${entry.version}, $ch)으로 전환합니다. 기존 데이터와 서명 키는 유지됩니다. 계속할까요?"))
+                } else if (!installed.legacyGCMod && installed.version == entry.version &&
+                    ((installed.moduleId != null && entry.release?.moduleId != null && installed.moduleId != entry.release.moduleId) ||
+                        installed.sha != entry.dllSha || (installed.modSha != null && installed.modSha != entry.modSha))) {
+                    add(OverrideConfirm(OverrideKind.DIFFERENT_SAME_VERSION, "다른 빌드 교체 확인",
+                        "같은 버전(${entry.version})이지만 구성 또는 채널이 다른 빌드입니다. 현재 선택한 배포본으로 교체할까요?"))
+                }
+            }
+            if (entry.release?.unityPatchDrift(source) == true) {
+                add(OverrideConfirm(OverrideKind.UNITY_PATCH_DRIFT, "Unity 패치 버전 차이 확인",
+                    "원본 게임의 Unity 버전(${source?.unity})이 확인 기준(${entry.release.unity})과 다릅니다. 동일 계열(${ReleaseChannel.unityMajorMinor(entry.release.unity)})이므로 자동 적용을 시도할 수 있습니다. 계속할까요?"))
+            }
+            if (entry.release?.isExpired() == true) {
+                add(OverrideConfirm(OverrideKind.EXPIRED_FEED, "만료된 배포 정보 사용 확인",
+                    "저장된 배포 정보의 유효기간이 지났습니다. 온라인 갱신이 불가능한 경우에만 이전 승인본으로 계속 진행하세요."))
+            }
+        }
+    }
+    val sourceAdvisory: String? get() =
+        if (blocked == null && entry.release != null && source != null &&
+            entry.release.isUnverifiedNewerSource(source) && entry.release.unity == source.unity)
+            "새 원본(${source.versionName})에 기존 모드를 자동 적용합니다."
+        else null
+
     val matchesMod get()=installed!=null && !installed.legacyGCMod && installed.sha==entry.dllSha &&
         installed.modSha==entry.modSha && installed.loaderSha==entry.loaderSha && installed.version==entry.version &&
         (entry.release?.moduleId==null || entry.release.moduleId==installed.moduleId)
-    val action: String get() = when {
-        modded == null -> "한글판 만들기"
-        installed?.legacyGCMod == true -> "GCCanvas로 전환"
-        source != null && (source.versionCode > modded.versionCode || installed?.sourceUpdated!=source.updated) -> if(matchesMod)"게임 업데이트" else "게임·모드 업데이트"
-        !matchesMod -> "모드 업데이트"
-        modded.appName != entry.targetAppName -> "앱 이름 업데이트"
-        else -> "다시 만들기"
+    val action: String get() {
+        if (modded == null) return "한글판 만들기"
+        if (installed?.legacyGCMod == true) return "GCCanvas로 전환"
+        val warnings = overrideWarnings
+        return when {
+            warnings.any { it.kind == OverrideKind.UNIDENTIFIED_MOD } -> "기존 한글판 전환"
+            warnings.any { it.kind == OverrideKind.DOWNGRADE_CHANNEL } ->
+                if (entry.release?.channel == "stable") "안정판으로 전환" else "버전 전환"
+            warnings.any { it.kind == OverrideKind.DIFFERENT_SAME_VERSION } -> "현재 채널 빌드로 교체"
+            source != null && (source.versionCode > modded.versionCode || installed?.sourceUpdated!=source.updated) -> if(matchesMod)"게임 업데이트" else "게임·모드 업데이트"
+            !matchesMod -> "모드 업데이트"
+            modded.appName != entry.targetAppName -> "앱 이름 업데이트"
+            else -> "다시 만들기"
+        }
     }
-    val current: Boolean get() = blocked==null && modded != null && source!=null && source.versionCode == modded.versionCode &&
+    val current: Boolean get() = blocked==null && overrideWarnings.none { it.kind != OverrideKind.EXPIRED_FEED } &&
+        modded != null && source!=null && source.versionCode == modded.versionCode &&
         matchesMod && installed?.sourceUpdated==source.updated && modded.appName == entry.targetAppName
 }
 enum class Signature { NEW, MATCH, UNKNOWN, MISMATCH }
@@ -100,6 +139,25 @@ fun higher(next:String, old:String):Boolean {
 }
 
 object GameCatalogLoader {
+    private class ScanCache<T : Any> {
+        private val values = linkedMapOf<String, T>()
+
+        @Synchronized fun get(key: String, load: () -> T): T {
+            values[key]?.let { return it }
+            val result = load()
+            if (values.size >= 32) values.remove(values.keys.first())
+            values[key] = result
+            return result
+        }
+    }
+
+    private data class CachedStamp(val stamp: BuildStamp?)
+    private val sourceScanCache = ScanCache<UnityVersionReader.SourceApkInfo>()
+    private val modStampCache = ScanCache<CachedStamp>()
+
+    private fun scanKey(info: InstalledPkgInfo) =
+        "${info.packageName}|${info.sourceApkPath}|${info.versionCode}|${info.updated}|${File(info.sourceApkPath).length()}"
+
     fun loadBundled(context: Context): List<GameEntry> {
         val raw = context.assets.open("catalog.json").bufferedReader().use { it.readText() }
         return parse(raw)
@@ -115,6 +173,7 @@ object GameCatalogLoader {
                 add(
                     GameEntry(
                         id = obj.getString("id"),
+                        minPatcher = obj.optInt("minPatcher", 24),
                         dllPath = obj.getString("dllPath"), dllSha = obj.getString("dllSha"),
                         modSha = obj.getString("modSha"), loaderSha = obj.getString("loaderSha"),
                         versions = obj.getJSONObject("versions").let { versions ->
@@ -147,10 +206,15 @@ object GameCatalogLoader {
             GameUiState(
                 entry = entry,
                 source = queryPackage(pm, entry.sourcePackage, includeSignatures = true)?.let {
-                    it.copy(unity=runCatching{UnityVersionReader.detectFromApk(it.sourceApkPath)}.getOrNull(),
-                        engineInputs=UnityVersionReader.hasEngineInputs(it.sourceApkPath))
+                    val scan = sourceScanCache.get(scanKey(it)) { UnityVersionReader.inspectSourceApk(it.sourceApkPath) }
+                    it.copy(unity = scan.unity, engineInputs = scan.engineInputs)
                 },
-                modded = target, installed = target?.let { LegacyGCMod.readInstalled(java.io.File(it.sourceApkPath),entry) },
+                modded = target,
+                installed = target?.let {
+                    modStampCache.get("${scanKey(it)}|${entry.id}|${entry.dllPath}") {
+                        CachedStamp(LegacyGCMod.readInstalled(File(it.sourceApkPath), entry))
+                    }.stamp
+                },
                 localSignerSha256 = localCert,
             )
         }

@@ -104,6 +104,7 @@ internal static class Program
             GC.Collect();
             GC.WaitForPendingFinalizers();
             GC.Collect();
+            DeleteFileSafe(metaPath, log);
 
             // 4. Generate Il2CppInterop assemblies (single-threaded for mobile RAM stability)
             ReportStage("Il2CppInterop", log);
@@ -113,6 +114,9 @@ internal static class Program
             GC.Collect();
             GC.WaitForPendingFinalizers();
             GC.Collect();
+            DeleteFileSafe(soPath, log);
+            DeleteDirSafe(dummyDir, log);
+            DeleteDirSafe(unityDir, log);
 
             // 5. Extract deployment ZIP (GCMod / game mod) if provided
             string? deploymentDir = null;
@@ -144,6 +148,11 @@ internal static class Program
                 },
                 progress
             ).RunAsync().GetAwaiter().GetResult();
+            DeleteDirSafe(interopDir, log);
+            DeleteDirSafe(deploymentDir, log);
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+            GC.Collect();
 
             log.WriteLine($"Completed successfully in {timer.Elapsed.TotalSeconds:F1}s");
             WriteResult(resultPath, new PatchJobResult(true, "UnsignedApkReady", request.OutputApkPath, null));
@@ -155,6 +164,26 @@ internal static class Program
             log.WriteLine($"[ERROR] {ex}");
             WriteResult(resultPath, new PatchJobResult(false, stage, null, ex.Message + "\n" + ex));
             return 1;
+        }
+    }
+
+    private static void DeleteFileSafe(string? path, TextWriter log)
+    {
+        if (string.IsNullOrEmpty(path)) return;
+        try { File.Delete(path); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            log.WriteLine($"[Cleanup] {path}: {ex.Message}");
+        }
+    }
+
+    private static void DeleteDirSafe(string? path, TextWriter log)
+    {
+        if (string.IsNullOrEmpty(path)) return;
+        try { Directory.Delete(path, recursive: true); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            log.WriteLine($"[Cleanup] {path}: {ex.Message}");
         }
     }
 

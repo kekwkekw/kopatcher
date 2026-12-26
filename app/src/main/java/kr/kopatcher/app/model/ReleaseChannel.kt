@@ -14,75 +14,184 @@ import java.security.spec.X509EncodedKeySpec
 import java.util.zip.ZipFile
 import javax.net.ssl.HttpsURLConnection
 
+internal class ClockSkewException : IllegalArgumentException("clock skew")
+internal data class MetadataResponse(val notModified: Boolean, val bytes: ByteArray, val etag: String?)
+
 data class Release @JvmOverloads constructor(val serial:Long, val version:String, val bytes:Long, val sha:String,
     val files:Map<String,String>, val expires:Long, val codes:Set<Long>, val unity:String,
-    val minimum:Int, val enabled:Boolean, val summary:String, val channel:String, val moduleId:String?=null) {
+    val minimum:Int, val enabled:Boolean, val summary:String, val channel:String, val moduleId:String?=null,
+    val minSourceCode:Long?=null, val blockedCodes:Set<Long> = emptySet(), val loaderSha:String="") {
+    // Keep the original Java copy signature for callers built against the previous release.
+    @JvmName("copy")
+    internal fun copyForJava(serial:Long, version:String, bytes:Long, sha:String, files:Map<String,String>,
+        expires:Long, codes:Set<Long>, unity:String, minimum:Int, enabled:Boolean, summary:String,
+        channel:String, moduleId:String?) = copy(serial,version,bytes,sha,files,expires,codes,unity,
+            minimum,enabled,summary,channel,moduleId,minSourceCode,blockedCodes,loaderSha)
+
     fun filename(entry:GameEntry)=entry.artifact+"-v"+version+".zip"
+    val effectiveMinSourceCode:Long? get()=minSourceCode ?: codes.minOrNull()
+    fun isExpired(nowSec:Long=System.currentTimeMillis()/1000):Boolean = expires<=nowSec
+    fun unityPatchDrift(source:InstalledPkgInfo?):Boolean =
+        source!=null && source.unity!=null && source.unity!=unity &&
+            ReleaseChannel.unityMajorMinor(source.unity)==ReleaseChannel.unityMajorMinor(unity)
+    fun isUnverifiedNewerSource(source:InstalledPkgInfo?):Boolean {
+        val floor=effectiveMinSourceCode
+        return source!=null && source.versionCode !in codes && (floor==null || source.versionCode>=floor) &&
+            source.versionCode !in blockedCodes &&
+            ReleaseChannel.unityMajorMinor(source.unity)==ReleaseChannel.unityMajorMinor(unity)
+    }
     fun issue(source:InstalledPkgInfo?):String? = when {
         !enabled -> "배포가 일시 중단됐습니다."
-        expires<=System.currentTimeMillis()/1000 -> "배포 정보가 만료됐습니다. 다시 확인해 주세요."
         minimum>BuildConfig.VERSION_CODE -> "이 모드를 적용하려면 패치기 업데이트가 필요합니다."
-        source!=null && codes.isNotEmpty() && source.versionCode<codes.min() ->
+        source!=null && source.versionCode in blockedCodes ->
+            "현재 원본 게임 버전(${source.versionName})은 호환성 문제로 일시 차단됐습니다. 모드 업데이트를 기다려 주세요."
+        source!=null && effectiveMinSourceCode?.let { source.versionCode<it }==true ->
             "호환되는 원본이 필요합니다. 원본 게임을 업데이트한 뒤 이 화면으로 돌아오세요."
-        source!=null && (source.versionCode !in codes || source.unity!=unity) ->
-            "현재 원본은 호환 확인 전입니다. 기존 한글판을 유지하고 나중에 업데이트를 확인하세요."
+        source!=null && (source.unity==null || ReleaseChannel.unityMajorMinor(source.unity)!=ReleaseChannel.unityMajorMinor(unity)) ->
+            "원본 게임의 엔진 버전(${source.unity ?: "미확인"})이 변경돼 호환 확인이 필요합니다. 모드 업데이트를 기다려 주세요."
         else -> null
     }
 }
 
 object ReleaseChannel {
     private const val repo="kekwkekw/kopatcher"
-    private val hosts=setOf("github.com","raw.githubusercontent.com","release-assets.githubusercontent.com","objects.githubusercontent.com")
     private val hex=Regex("[0-9a-f]{64}")
     internal val versionFormat=Regex("(?:0|[1-9][0-9]{0,5})(?:[.](?:0|[1-9][0-9]{0,5})){2}")
-    internal fun get(address:String,max:Long,output:OutputStream,metadata:Boolean=false,checkActive:()->Unit={}) {
-        val deadline=if(metadata)SystemClock.elapsedRealtime()+10_000 else Long.MAX_VALUE
+    private val unityFormat=Regex("^([1-9][0-9]*\\.[0-9]+)\\..*")
+    internal fun unityMajorMinor(version:String?):String? =
+        version?.let { unityFormat.matchEntire(it)?.groupValues?.get(1) }
+
+    internal fun isAllowedHost(host:String):Boolean {
+        val h=host.lowercase(java.util.Locale.ROOT)
+        return h=="github.com" || h=="githubusercontent.com" || h.endsWith(".githubusercontent.com")
+    }
+
+    internal fun isSafeModPath(path:String):Boolean {
+        if(path.isEmpty() || path.startsWith('/') || path.any { it=='\\' || it.code<0x20 || it.code==0x7f })return false
+        if(path.split('/').any { it.isEmpty() || it=="." || it==".." })return false
+        return path.startsWith("Mods/") || path.startsWith("UserData/") ||
+            path.startsWith("Plugins/") || path.startsWith("UserLibs/")
+    }
+
+    internal fun metadataUrl(baseUrl:String,force:Boolean,nowMs:Long=System.currentTimeMillis()):String =
+        if(force)"$baseUrl?v=${nowMs / 60_000L}" else baseUrl
+
+    private fun <T> request(address:String,checkActive:()->Unit,configure:(HttpsURLConnection)->Unit,
+        read:(HttpsURLConnection,Int)->T):T {
+        var url=URL(address)
+        repeat(6) {
+            checkActive()
+            require(url.protocol=="https" && isAllowedHost(url.host) && url.port in listOf(-1,443) && url.userInfo==null)
+            val c=url.openConnection() as HttpsURLConnection
+            try {
+                c.instanceFollowRedirects=false
+                c.useCaches=false
+                c.setRequestProperty("User-Agent","KoPatcher/"+BuildConfig.VERSION_NAME)
+                c.setRequestProperty("Accept-Encoding","identity")
+                configure(c)
+                val code=c.responseCode
+                checkActive()
+                if(code !in listOf(301,302,303,307,308))return read(c,code)
+                url=URL(url,requireNotNull(c.getHeaderField("Location")))
+            } finally { c.disconnect() }
+        }
+        error("다운로드 경로 확인 실패")
+    }
+
+    internal fun getMetadata(address:String,max:Long,etag:String?=null,checkActive:()->Unit={}):MetadataResponse {
+        val deadline=SystemClock.elapsedRealtime()+18_000L
         fun timeout(limit:Int):Int {
             val remaining=deadline-SystemClock.elapsedRealtime()
             if(remaining<=0)throw SocketTimeoutException()
             return minOf(remaining,limit.toLong()).toInt()
         }
-        var url=URL(address)
-        repeat(5) {
+        fun checkDeadline() {
             checkActive()
-            require(url.protocol=="https" && url.host in hosts && url.port in listOf(-1,443) && url.userInfo==null)
-            val c=url.openConnection() as HttpsURLConnection
-            try {
-                c.instanceFollowRedirects=false
-                c.connectTimeout=if(metadata)timeout(4000) else 12000
-                c.readTimeout=if(metadata)timeout(6000) else 30000
-                c.useCaches=false
-                c.setRequestProperty("User-Agent","KoPatcher/"+BuildConfig.VERSION_NAME)
-                c.setRequestProperty("Accept-Encoding","identity")
-                val code=c.responseCode
-                if(code in listOf(301,302,303,307,308)) {
-                    url=URL(url,requireNotNull(c.getHeaderField("Location")))
-                } else {
-                    if(code!=200)throw IOException("HTTP "+code)
-                    require(c.contentLengthLong<=max)
-                    c.inputStream.use { stream ->
-                        if(!metadata)copyLimited(stream,output,max,checkActive)
-                        else {
-                            val buf=ByteArray(8192)
-                            var count=0L
-                            while(true) {
-                                timeout(6000)
-                                val n=stream.read(buf)
-                                timeout(6000)
-                                if(n<0)break
-                                count+=n
-                                require(count<=max)
-                                output.write(buf,0,n)
-                            }
-                        }
-                    }
-                    return
-                }
-            } finally { c.disconnect() }
+            timeout(10000)
         }
-        error("다운로드 경로 확인 실패")
+        return request(address,::checkDeadline,{ c ->
+            c.connectTimeout=timeout(8000)
+            c.readTimeout=timeout(10000)
+            if(!etag.isNullOrBlank())c.setRequestProperty("If-None-Match",etag)
+        }) { c,code ->
+            if(code==304)return@request MetadataResponse(true,ByteArray(0),c.getHeaderField("ETag") ?: etag)
+            if(code!=200)throw IOException("HTTP $code")
+            require(c.contentLengthLong<=max)
+            val buf=ByteArrayOutputStream()
+            c.inputStream.use { stream ->
+                copyLimited(stream,buf,max,checkActive={
+                    checkActive()
+                    c.readTimeout=timeout(10000)
+                })
+            }
+            MetadataResponse(false,buf.toByteArray(),c.getHeaderField("ETag"))
+        }
     }
-    private fun copyLimited(input:InputStream,out:OutputStream,max:Long,checkActive:()->Unit={}) {
+
+    internal fun get(address:String,max:Long,output:OutputStream,metadata:Boolean=false,checkActive:()->Unit={}) {
+        if(metadata){
+            val resp=getMetadata(address,max,checkActive=checkActive)
+            if(resp.notModified)throw IOException("HTTP 304")
+            output.write(resp.bytes)
+            return
+        }
+        request(address,checkActive,{ c ->
+            c.connectTimeout=12000
+            c.readTimeout=30000
+        }) { c,code ->
+            if(code!=200)throw IOException("HTTP $code")
+            require(c.contentLengthLong<=max)
+            c.inputStream.use { copyLimited(it,output,max,checkActive) }
+        }
+    }
+
+    internal fun downloadResumable(address:String,max:Long,dest:File,checkActive:()->Unit={},
+        onProgress:(Long,Long)->Unit={ _,_ -> }) {
+        for(attempt in 0 until 3) {
+            checkActive()
+            var existing=if(dest.isFile)dest.length() else 0L
+            if(existing>max){
+                dest.delete()
+                existing=0L
+            }
+            var status=0
+            try {
+                val complete=request(address,checkActive,{ c ->
+                    c.connectTimeout=15_000
+                    c.readTimeout=30_000
+                    if(existing>0L)c.setRequestProperty("Range","bytes=$existing-")
+                }) { c,code ->
+                    status=code
+                    val append=code==206 && existing>0L
+                    if(code==416 || (append && c.getHeaderField("Content-Range")?.startsWith("bytes $existing-")!=true)){
+                        dest.delete()
+                        if(attempt==2)throw IOException(if(code==416)"HTTP 416" else "Invalid Content-Range")
+                        return@request false
+                    }
+                    if(code!=200 && !append)throw IOException("HTTP $code")
+                    val offset=if(append)existing else 0L
+                    val length=c.contentLengthLong
+                    require(length<=max-offset)
+                    FileOutputStream(dest,append).use { out ->
+                        val copied=c.inputStream.use { stream ->
+                            copyLimited(stream,out,max-offset,checkActive){ onProgress(offset+it,max) }
+                        }
+                        if(copied<length)throw EOFException("Incomplete download")
+                        out.fd.sync()
+                    }
+                    true
+                }
+                if(complete)return
+            } catch(ex:IOException) {
+                if(attempt==2 || status in listOf(400,403,404))throw ex
+                checkActive()
+                Thread.sleep(if(attempt==0)1000L else 3000L)
+            }
+        }
+    }
+
+    private fun copyLimited(input:InputStream,out:OutputStream,max:Long,checkActive:()->Unit={},
+        onChunk:(Long)->Unit={}):Long {
         val buf=ByteArray(65536)
         var total=0L
         while(true) {
@@ -93,7 +202,9 @@ object ReleaseChannel {
             total+=count
             require(total<=max)
             out.write(buf,0,count)
+            onChunk(total)
         }
+        return total
     }
     internal fun verified(raw:ByteArray,key:ByteArray):JSONObject {
         require(raw.size<=65536)
@@ -109,20 +220,29 @@ object ReleaseChannel {
     internal fun decode(raw:ByteArray, key:ByteArray, e:GameEntry, channel:String):Release {
         require(channel in setOf("stable","beta"))
         val obj=verified(raw,key)
-        require(obj.getInt("schema")==1 && obj.getString("edition")==e.id && obj.getString("channel")==channel)
-        require(obj.getString("abi")=="arm64-v8a" && obj.getString("loaderSha")==e.loaderSha)
+        require(obj.getInt("schema")==1 && obj.getString("edition")==e.id &&
+            obj.getString("channel")==channel && obj.getString("abi")=="arm64-v8a")
         val issue=obj.getLong("issued")
         val end=obj.getLong("expires")
-        require(issue<=System.currentTimeMillis()/1000+3600 && end-issue in 1L..31536000L)
+        require(end-issue in 1L..31536000L)
+        if(issue>System.currentTimeMillis()/1000+3600)throw ClockSkewException()
+        val minPatcher=obj.getInt("minPatcher")
+        val loaderSha=obj.getString("loaderSha")
         val files=obj.getJSONObject("files").let { f-> f.keys().asSequence().associateWith{f.getString(it)} }
-        require(files.keys==e.allowed && files.values.all(hex::matches))
         val codes=obj.getJSONArray("sourceCodes").let { a->(0 until a.length()).map { a.getLong(it) }.toSet() }
+        val minSourceCode=if(obj.has("minSourceCode") && !obj.isNull("minSourceCode"))obj.getLong("minSourceCode") else null
+        val blockedCodes=obj.optJSONArray("blockedSourceCodes")?.let { a->
+            (0 until a.length()).map { a.getLong(it) }.toSet()
+        } ?: emptySet()
+        require(hex.matches(loaderSha))
+        require(files.isNotEmpty() && files.keys.all(::isSafeModPath) && files.values.all(hex::matches))
+        if(minPatcher<=BuildConfig.VERSION_CODE)require(loaderSha==e.loaderSha && e.dllPath in files)
         val version=obj.getString("version")
         require(versionFormat.matches(version))
         val r=Release(obj.getLong("serial"),version,obj.getLong("bytes"),obj.getString("sha256"),
-            files,end,codes,obj.getString("unity"),obj.getInt("minPatcher"),obj.getBoolean("enabled"),
+            files,end,codes,obj.getString("unity"),minPatcher,obj.getBoolean("enabled"),
             obj.getString("summary").take(160),channel,
-            obj.optString("moduleId").ifEmpty{null})
+            obj.optString("moduleId").ifEmpty{null},minSourceCode=minSourceCode,blockedCodes=blockedCodes,loaderSha=loaderSha)
         require(r.moduleId==null || RuntimeReceipt.uuid.matches(r.moduleId))
         require(r.serial>0 && r.bytes in 1L..134217728L && hex.matches(r.sha))
         return r
@@ -170,12 +290,12 @@ object ReleaseChannel {
         return Snapshot(approved(e,r,checked,repair!=null),repair)
     }
     private fun approved(e:GameEntry,r:Release,checked:Long,repair:Boolean=false)=FeedState(
-        entry=e.copy(release=r,modSha=r.sha,dllSha=r.files.getValue(e.dllPath),
+        entry=e.copy(release=r,modSha=r.sha,dllSha=r.files[e.dllPath] ?: e.dllSha,
             unavailable=if(repair)"배포 목록 복구가 필요합니다. 다시 확인하세요." else null),
         checked=checked)
     fun cached(ctx:Context,e:GameEntry,channel:String)=snapshot(ctx,e,channel).state
 
-    internal fun refresh(ctx:Context,e:GameEntry,channel:String,onCached:(FeedState)->Unit={}):FeedState {
+    internal fun refresh(ctx:Context,e:GameEntry,channel:String,force:Boolean=false,onCached:(FeedState)->Unit={}):FeedState {
         val f=file(ctx,e,channel)
         val prefs=ctx.getSharedPreferences("approved-lists",0)
         val prior=snapshot(ctx,e,channel)
@@ -189,17 +309,29 @@ object ReleaseChannel {
                 f.setLastModified(prior.state.checked)
                 writing=false
             }
-            val buffer=ByteArrayOutputStream()
-            get("https://raw.githubusercontent.com/"+repo+"/main/channels/"+channel+"/"+e.id+".json?v="+System.currentTimeMillis(),65536,buffer,metadata=true)
-            val raw=buffer.toByteArray()
+            val savedEtag=if(old!=null && !old.isExpired())prefs.getString(f.name+".etag",null) else null
+            val address=metadataUrl("https://raw.githubusercontent.com/$repo/main/channels/$channel/${e.id}.json",force)
+            val resp=getMetadata(address,65536,savedEtag)
+            if(resp.notModified){
+                require(old!=null && !old.isExpired())
+                writing=true
+                val checked=System.currentTimeMillis()
+                val editor=prefs.edit().putLong(f.name+".checked",checked)
+                resp.etag?.let{editor.putString(f.name+".etag",it)}
+                check(editor.commit())
+                return approved(e,old,checked)
+            }
+            val raw=resp.bytes
             val next=decode(raw,key(ctx),e,channel)
             validateUpdate(old,next)
             // Write the signed high-water mark before replacing the worker file. Never
             // authorize an older plan if a withdrawal arrived and storage then failed.
             writing=true
             val checked=System.currentTimeMillis()
-            val saved=prefs.edit().putString(f.name,String(raw,Charsets.UTF_8))
-                .putLong(f.name+".checked",checked).commit()
+            val editor=prefs.edit().putString(f.name,String(raw,Charsets.UTF_8))
+                .putLong(f.name+".checked",checked)
+            if(resp.etag==null)editor.remove(f.name+".etag") else editor.putString(f.name+".etag",resp.etag)
+            val saved=editor.commit()
             save(f,raw)
             // Reuse the verified response only after both writes. Workers verify their own reads.
             if(saved) approved(e,next,checked)
@@ -210,6 +342,7 @@ object ReleaseChannel {
                 ex.message=="HTTP 404" -> "공개 목록 없음"
                 ex is SocketTimeoutException -> "목록 응답 시간 초과"
                 ex is IOException -> "목록 연결 실패"
+                ex is ClockSkewException -> "기기 날짜·시간이 맞지 않습니다. 자동 날짜·시간 설정을 확인하세요."
                 else -> "새 목록 검증 실패"
             }
             val fallback=if(writing || prior.restore!=null)cached(ctx,e,channel) else prior.state
@@ -230,7 +363,7 @@ object ReleaseChannel {
             val seen=mutableSetOf<String>()
             var total=0L
             for(item in z.entries().asSequence()) {
-                require(!item.isDirectory && item.name in r.files && seen.add(item.name))
+                require(!item.isDirectory && isSafeModPath(item.name) && item.name in r.files && seen.add(item.name))
                 require(item.size in 1L..134217728L)
                 total+=item.size
                 require(total<=268435456)
@@ -254,7 +387,7 @@ object ReleaseChannel {
         val temp=File(dst.path+".part")
         try {
             val url="https://github.com/"+repo+"/releases/download/"+e.artifact+"-v"+r.version+"/"+r.filename(e)
-            FileOutputStream(temp).use{get(url,r.bytes,it);it.fd.sync()}
+            downloadResumable(url,r.bytes,temp)
             checkArchive(temp,r)
             android.system.Os.rename(temp.path,dst.path)
             return dst

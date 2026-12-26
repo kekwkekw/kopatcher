@@ -1,5 +1,23 @@
-channels/** text eol=lf
-*.der binary
 *.kt text eol=lf
 *.py text eol=lf
 *.java text eol=lf
+*.md text eol=lf
+*.json text eol=lf
+*.xml text eol=lf
+*.kts text eol=lf
+*.c text eol=lf
+*.h text eol=lf
+*.cs text eol=lf
+*.csproj text eol=lf
+*.patch text eol=lf
+*.yml text eol=lf
+*.properties text eol=lf
+channels/** text eol=lf
+history/** text eol=lf
+
+*.der binary
+*.zip binary
+*.apk binary
+*.jar binary
+*.dll binary
+*.so binary

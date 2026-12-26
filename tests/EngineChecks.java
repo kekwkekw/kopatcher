@@ -1,4 +1,12 @@
 import kr.kopatcher.app.engine.JobDiagnostics;
+import kr.kopatcher.app.engine.UnityVersionReader;
+import java.io.IOException;
+import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
 
 // java -cp "<release kotlin classes>;<kotlin-stdlib.jar>" tests/EngineChecks.java
 class EngineChecks {
@@ -11,24 +19,80 @@ class EngineChecks {
         n++;
     }
 
-    static void lowSpace(long free,long size) {
+    static void lowSpace(long free,long size,long previous,boolean runtimeReady) {
         try {
-            engine.requireSpace(free,size);
+            engine.requireSpace(free,size,previous,runtimeReady);
             throw new AssertionError("storage guard allowed "+free+" for "+size);
         }catch(IllegalStateException expected){
             expect(null,expected.toString(),"공간");
         }
     }
 
-    public static void main(String[] args) {
-        long stock=378810130L;
-        long threshold=3*stock+384L*1024*1024;
-        lowSpace(threshold-1,stock);
-        lowSpace(threshold,stock);
-        lowSpace(Long.MAX_VALUE,0);
-        lowSpace(Long.MAX_VALUE,Long.MAX_VALUE);
+    static void boundary(long size,long previous,boolean ready,long threshold) {
+        lowSpace(threshold-1,size,previous,ready);
+        lowSpace(threshold,size,previous,ready);
+        engine.requireSpace(threshold+1,size,previous,ready);
+        n++;
+    }
+
+    static void memory(int total,int available,int expected) {
+        int actual=engine.computeMemoryLimitMb(total,available);
+        if(actual!=expected)throw new AssertionError(total+"/"+available+" MB limit "+actual+" != "+expected);
+        n++;
+    }
+
+    static void entry(ZipOutputStream zip,String name,byte[] bytes) throws IOException {
+        zip.putNextEntry(new ZipEntry(name));
+        zip.write(bytes);
+        zip.closeEntry();
+    }
+
+    static void serialized(int format,boolean inputs) throws IOException {
+        String unity="2021.3.43f1";
+        byte[] metadata=(unity+"\0").getBytes(StandardCharsets.US_ASCII);
+        int end=48+metadata.length;
+        ByteBuffer data=ByteBuffer.allocate(end);
+        data.putInt(8,format);
+        data.position(20);
+        data.putInt(metadata.length).putLong(end).putLong(end).putLong(0L).put(metadata);
+        Path file=Files.createTempFile("kopatcher-unity-", ".apk");
+        try {
+            try(ZipOutputStream zip=new ZipOutputStream(Files.newOutputStream(file))) {
+                entry(zip,"assets/bin/Data/globalgamemanagers",data.array());
+                entry(zip,"lib/arm64-v8a/libil2cpp.so",new byte[]{1});
+                entry(zip,"assets/bin/Data/Managed/Metadata/global-metadata.dat",new byte[inputs ? 1 : 0]);
+            }
+            var scan=UnityVersionReader.INSTANCE.inspectSourceApk(file.toString());
+            if(!unity.equals(scan.getUnity()) || scan.getEngineInputs()!=inputs)
+                throw new AssertionError("serialized format "+format+" returned "+scan);
+            n++;
+        } finally {
+            Files.deleteIfExists(file);
+        }
+    }
+
+    public static void main(String[] args) throws IOException {
+        long stock=378810130L, previous=412345678L, mb=1024L*1024L;
+        long threshold=2*stock+384*mb;
+        boundary(stock,0,true,threshold);
+        boundary(stock,-1,true,threshold);
+        boundary(stock,previous,true,threshold+previous);
+        boundary(stock,0,false,threshold+40*mb);
+        boundary(stock,previous,false,threshold+previous+40*mb);
+        lowSpace(Long.MAX_VALUE,0,0,true);
+        lowSpace(Long.MAX_VALUE,Long.MAX_VALUE,0,true);
+        lowSpace(Long.MAX_VALUE,(Long.MAX_VALUE-384*mb)/2+1,0,true);
+        lowSpace(Long.MAX_VALUE,stock,Long.MAX_VALUE,false);
         engine.requireSpace(threshold+1,stock);
         n++;
+        memory(4096,900,768);
+        memory(5375,1847,1200);
+        memory(8192,5000,2560);
+        memory(6000,4000,1792);
+        serialized(22,true);
+        serialized(23,true);
+        serialized(32,true);
+        serialized(32,false);
         expect("DownloadUnityLibs","IOException /private/unity","Unity");
         expect("DownloadUnityLibs","System.IO.IOException: No space left on device /private/unity","공간");
         expect("DownloadUnityLibs","android.system.ErrnoException ENOSPC","공간");
@@ -38,7 +102,9 @@ class EngineChecks {
         expect("Il2CppInterop","Error","게임 분석");
         expect("SignApk","서명 오류","서명");
         expect("PatchApk","설치 구성이 변경되었습니다.","변경");
+        expect("SignApk","빌드 도중 새 모드(2.3.0)가 공개됐습니다. 변경",
+            "빌드 도중 새 모드가 공개됐습니다. 업데이트를 확인하고 다시 만들어 주세요.");
         expect(null,"unexpected /private/data","생성 실패");
-        System.out.println(n+" storage and error checks passed");
+        System.out.println(n+" storage, memory, Unity and error checks passed");
     }
 }

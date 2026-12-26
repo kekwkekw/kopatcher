@@ -3,10 +3,22 @@ package kr.kopatcher.app.model
 import android.content.Context
 import android.os.SystemClock
 import android.util.Log
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.*
+import java.io.File
+import java.io.IOException
+
+sealed interface PatcherDownloadState {
+    data object Idle : PatcherDownloadState
+    data class Running(val target: PatcherRelease, val received: Long, val total: Long) : PatcherDownloadState
+    data class Ready(val target: PatcherRelease, val apk: File) : PatcherDownloadState
+    data class Failed(val target: PatcherRelease, val message: String) : PatcherDownloadState
+}
 
 data class FeedState(
     val entry:GameEntry?=null,
@@ -59,7 +71,45 @@ class FeedSession:ViewModel() {
     private val policy=RefreshPolicy()
     private val states=mutableStateMapOf<FeedKey,FeedState>()
     private val work=mutableMapOf<FeedKey,Deferred<FeedState>>()
+    var patcherDownload by mutableStateOf<PatcherDownloadState>(PatcherDownloadState.Idle)
+        private set
+    private var downloadJob:Job?=null
     operator fun get(key:FeedKey)=states[key] ?: FeedState()
+
+    fun startPatcherDownload(context:Context,target:PatcherRelease) {
+        if(downloadJob?.isActive==true && (patcherDownload as? PatcherDownloadState.Running)?.target==target)return
+        downloadJob?.cancel()
+        val appCtx=context.applicationContext
+        patcherDownload=PatcherDownloadState.Running(target,0L,target.size)
+        downloadJob=viewModelScope.launch {
+            try {
+                val apk=withContext(Dispatchers.IO) {
+                    PatcherUpdate.download(appCtx,target,this@FeedSession) { got,total ->
+                        viewModelScope.launch(Dispatchers.Main.immediate) {
+                            if((patcherDownload as? PatcherDownloadState.Running)?.target==target)
+                                patcherDownload=PatcherDownloadState.Running(target,got,total)
+                        }
+                    }
+                }
+                val current=get(FeedKey.APP)
+                check(current.confirmed && current.app==target && target.newer)
+                patcherDownload=PatcherDownloadState.Ready(target,apk)
+            }catch(e:Exception){
+                if(e is CancellationException)throw e
+                ensureActive()
+                val msg=get(FeedKey.APP).patcherChangeNotice(target) ?: when(e){
+                    is PatcherUpdate.StorageException -> "패치기 저장 공간이 부족합니다. 공간을 확보한 뒤 다시 시도하세요."
+                    is IOException -> "패치기 다운로드 실패 · 연결과 저장 공간을 확인한 뒤 다시 시도하세요."
+                    else -> "패치기 검증 실패 · 기존 설치를 유지합니다. 업데이트를 다시 확인하세요."
+                }
+                patcherDownload=PatcherDownloadState.Failed(target,msg)
+            }
+        }
+    }
+
+    fun clearPatcherDownload() {
+        if(patcherDownload !is PatcherDownloadState.Running)patcherDownload=PatcherDownloadState.Idle
+    }
 
     fun refresh(context:Context,base:GameEntry?,key:FeedKey,force:Boolean,reason:String):Deferred<FeedState>? {
         val ctx=context.applicationContext
@@ -74,8 +124,8 @@ class FeedSession:ViewModel() {
                 val request=FeedRequests.start(key){onCached->
                     Log.i("KoRefresh","request $label")
                     val start=SystemClock.elapsedRealtime()
-                    val outcome=if(base==null)PatcherUpdate.refresh(ctx,onCached)
-                        else ReleaseChannel.refresh(ctx,base,key.channel,onCached)
+                    val outcome=if(base==null)PatcherUpdate.refresh(ctx,force,onCached)
+                        else ReleaseChannel.refresh(ctx,base,key.channel,force,onCached)
                     Log.i("KoRefresh","response $label "+(if(outcome.error.isEmpty())"ok" else "failed")+" ms="+(SystemClock.elapsedRealtime()-start))
                     outcome
                 }

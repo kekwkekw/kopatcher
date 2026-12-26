@@ -1,6 +1,9 @@
 package kr.kopatcher.app.engine
 
+import android.app.ActivityManager
+import android.app.ApplicationExitInfo
 import android.content.Context
+import android.os.Build
 import android.system.Os
 import kr.kopatcher.app.model.GameCatalogLoader
 import kr.kopatcher.app.model.GameEntry
@@ -13,11 +16,15 @@ import java.io.FileOutputStream
 import java.io.RandomAccessFile
 import java.nio.channels.OverlappingFileLockException
 import java.nio.file.Files
+import java.nio.file.LinkOption
 import java.util.zip.ZipFile
 import org.json.JSONObject
 
-data class Job(val id:String,val game:String,val state:String,val stage:String,val message:String,
-               val started:Long,val sourceUpdated:Long,val dll:String,val apkSha:String="",val appName:String="",val plan:String="",val channel:String="stable",val targetUpdated:Long=-1) {
+data class Job @JvmOverloads constructor(
+    val id:String,val game:String,val state:String,val stage:String,val message:String,
+    val started:Long,val sourceUpdated:Long,val dll:String,val apkSha:String="",val appName:String="",val plan:String="",
+    val channel:String="stable",val targetUpdated:Long=-1,val apkSize:Long=0L,val apkMtime:Long=0L
+) {
     fun apk(c:Context)=File(c.filesDir,"output/ko-$id.apk")
     fun validFile(c:Context)=runCatching{
         val file=apk(c)
@@ -31,6 +38,7 @@ data class Job(val id:String,val game:String,val state:String,val stage:String,v
             put("id",id);put("game",game);put("state",state);put("stage",stage);put("message",message)
             put("started",started);put("sourceUpdated",sourceUpdated);put("dll",dll);put("apkSha",apkSha)
             put("appName",appName);put("plan",plan);put("channel",channel);put("targetUpdated",targetUpdated)
+            put("apkSize",apkSize);put("apkMtime",apkMtime)
     }
 
     // Keep one rollback record in the same atomic write as each progress update.
@@ -73,10 +81,13 @@ data class Job(val id:String,val game:String,val state:String,val stage:String,v
         // Only traverse our own staging tree. Never follow linked directories.
         val work=File(c.filesDir,"work")
         if(!game.matches(Regex("[a-zA-Z0-9_-]+")) || Files.isSymbolicLink(work.toPath()))return
-        File(work,game).walkBottomUp().onEnter { !Files.isSymbolicLink(it.toPath()) }.forEach { it.delete() }
+        deleteTreeSafe(File(work,game))
     }
 
-    data class Snapshot(val records:Map<String,Job>,val alive:Boolean,val error:String?=null)
+    data class Snapshot @JvmOverloads constructor(
+        val records:Map<String,Job>,val alive:Boolean,val error:String?=null,
+        val gameErrors:Map<String,String> = emptyMap()
+    )
 
     companion object {
         fun path(c:Context,game:String):File {
@@ -95,8 +106,14 @@ data class Job(val id:String,val game:String,val state:String,val stage:String,v
 
         // A process can die between committing READY and deleting both the staging
         // tree and the superseded APK. Check once per terminal state, under lock.
-        private var swept:Pair<File,Map<String,Job>>?=null
-        private val outputName=Regex("ko-([a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12})\\.apk")
+        private data class SweepKey(val root: File, val entries: List<GameEntry>, val records: Map<String, Job>,
+                                    val corruptGames: Set<String>)
+        private var swept: SweepKey? = null
+        private val uuid = Regex("[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}")
+        private val outputName = Regex("ko-(${uuid.pattern})\\.apk")
+        private val jobName = Regex("job-([a-z0-9-]+)\\.json")
+        private val packageName = Regex("([0-9a-f]{64})\\.zip")
+        private val unityName = Regex("[1-9][0-9]*\\.[0-9]+\\.[0-9]+.*")
         private fun stamp(file:File):JSONObject?=runCatching{
             ZipFile(file).use { zip->
                 val info=zip.getEntry("assets/kopatcher/build.json") ?: return@use null
@@ -110,70 +127,230 @@ data class Job(val id:String,val game:String,val state:String,val stage:String,v
             }
         }.getOrNull()
 
-        private fun reclaim(c:Context,entries:List<GameEntry>,records:Map<String,Job>){
-            val root=c.filesDir
-            val key=root to records
-            if(records.isEmpty() || swept==key)return
-            swept=key
-            // A missing, malformed or unknown record could still refer to an output.
-            val names=root.list()?.filter{it.startsWith("job-") && it.endsWith(".json")} ?: return
-            if(names.toSet()!=records.keys.map{"job-$it.json"}.toSet())return
-            val games=entries.associateBy{it.id}
-            val keep=records.values.map{it.id}.toSet()
-            val output=File(root,"output")
-            if(Files.isSymbolicLink(output.toPath()))return
-            val verified=mutableMapOf<String,Boolean>()
-            for(file in output.listFiles().orEmpty()){
-                val id=outputName.matchEntire(file.name)?.groupValues?.get(1) ?: continue
-                if(id in keep || !file.isFile || Files.isSymbolicLink(file.toPath()))continue
-                val meta=stamp(file) ?: continue
-                val game=meta.optString("gameId")
-                val current=records[game] ?: continue
-                if(meta.optString("job")!=id || meta.optString("target")!=games[game]?.targetPackage)continue
-                // Do not lose an older result if READY itself is unreadable.
-                val safe=verified.getOrPut(game){
-                    current.state=="READY" && !Files.isSymbolicLink(current.apk(c).toPath()) && current.validFile(c)
-                }
-                if(safe)file.delete()
-            }
-            val work=File(root,"work")
-            if(Files.isSymbolicLink(work.toPath()))return
-            for(job in records.values) {
-                val target=games[job.game]?.targetPackage ?: continue
-                val folder=File(work,job.game)
-                val request=File(folder,"request.json")
-                if(!Files.isSymbolicLink(folder.toPath()) && !Files.isSymbolicLink(request.toPath()) &&
-                    request.isFile && request.length() in 1..65536 &&
-                    runCatching{JSONObject(request.readText()).getString("TargetPackageName")}.getOrNull()==target)
-                    job.discardWork(c)
+        private fun File.isPlainFile() = !Files.isSymbolicLink(toPath()) && isFile
+        private fun File.isPlainDirectory() = !Files.isSymbolicLink(toPath()) && isDirectory
+
+        internal fun deleteTreeSafe(folder: File) {
+            if (!folder.isPlainDirectory()) return
+            folder.walkBottomUp().onEnter { !Files.isSymbolicLink(it.toPath()) }.forEach {
+                if (!Files.isSymbolicLink(it.toPath())) it.delete()
             }
         }
 
-        // Read and recover under the same file lock as the worker.
-        @Synchronized fun snapshot(c:Context,entries:List<GameEntry>):Snapshot=try{
-            withStatus(c){active->
-                val records=entries.mapNotNull{entry->
-                    val x=record(c,entry.id) ?: return@mapNotNull null
-                    val job=parse(x,entry.id) ?: return@mapNotNull null
-                    if(active || job.state!="RUNNING") entry.id to job
-                    else {
-                        val old=runCatching{parse(JSONObject(x.optString("previous")),entry.id)}.getOrNull()
-                        UnityDownloadWatch.discardInterrupted(File(c.filesDir,"cache/unity-libs"))
-                        val reason=if(job.stage==UnityDownloadWatch.TIMED_OUT) UnityDownloadWatch.MESSAGE
-                                   else "작업 중단됨 · 다시 시도해 주세요."
-                        entry.id to job.finishFailure(c,old,reason){entry}
-                    }
-                }.toMap()
-                if(active)swept=null else runCatching{reclaim(c,entries,records)}
-                Snapshot(records,active)
+        private fun validFileInRoot(root: File, cur: Job): Boolean = runCatching {
+            val file = File(root, "output/ko-${cur.id}.apk")
+            file.parentFile == File(root, "output") && file.isPlainFile() && file.inputStream().digest256() == cur.apkSha
+        }.getOrDefault(false)
+
+        private fun staleWork(folder: File, entry: GameEntry): Boolean {
+            if (!folder.isPlainDirectory()) return false
+            val request = File(folder, "request.json")
+            if (Files.isSymbolicLink(request.toPath())) return false
+            if (request.exists()) {
+                if (!request.isFile || request.length() > 65536L) return false
+                val target = runCatching { JSONObject(request.readText()).optString("TargetPackageName") }.getOrNull()
+                if (!target.isNullOrEmpty()) return target == entry.targetPackage
             }
-        }catch(_:Exception){
-            Snapshot(emptyMap(),false,"작업 상태를 읽을 수 없습니다. 저장 공간을 확인한 뒤 다시 시도하세요.")
+            // A worker can be interrupted before request.json is completely written.
+            return runCatching {
+                Files.walk(folder.toPath()).use { paths -> paths.noneMatch { Files.isSymbolicLink(it) } }
+            }.getOrDefault(false)
+        }
+
+        @JvmName("reclaimDirectory")
+        internal fun reclaimDirectory(
+            root: File, entries: List<GameEntry>, records: Map<String, Job>,
+            installedJobIds: Map<String, String> = emptyMap(),
+            keepPackageShas: Set<String> = emptySet(), keepUnityVersions: Set<String> = emptySet(),
+            corruptGames: Set<String> = emptySet()
+        ): Set<String> {
+            if (!root.isPlainDirectory()) return emptySet()
+            val games = entries.associateBy { it.id }
+            val retired = mutableSetOf<String>()
+            val output = File(root, "output").takeIf { it.isPlainDirectory() }
+            val work = File(root, "work").takeIf { it.isPlainDirectory() }
+            val feeds = File(root, "feeds").takeIf { it.isPlainDirectory() }
+
+            fun deleteOutput(id: String) {
+                if (output == null) return
+                val apk = File(output, "ko-$id.apk")
+                if (apk.parentFile == output && apk.isPlainFile()) apk.delete()
+            }
+
+            for (file in root.listFiles().orEmpty()) {
+                val id = jobName.matchEntire(file.name)?.groupValues?.get(1) ?: continue
+                if (id in games || !file.isPlainFile()) continue
+                runCatching { JSONObject(file.readText()).optString("id") }.getOrNull()
+                    ?.takeIf(uuid::matches)?.let(::deleteOutput)
+                if (work != null) deleteTreeSafe(File(work, id))
+                for (feed in feeds?.listFiles().orEmpty()) {
+                    if (feed.name.startsWith("$id-") && feed.name.endsWith(".json") && feed.isPlainFile()) feed.delete()
+                }
+                file.delete()
+                retired.add(id)
+            }
+
+            for ((game, id) in installedJobIds) {
+                if (records[game]?.id == id) deleteOutput(id)
+            }
+            val keep = records.values.filter { it.state == "READY" && installedJobIds[it.game] != it.id }
+                .mapTo(mutableSetOf()) { it.id }
+            val verified = mutableMapOf<String, Boolean>()
+            for (file in output?.listFiles().orEmpty()) {
+                if (!file.isPlainFile()) continue
+                if (file.name.endsWith(".tmp") || file.name.endsWith(".part")) {
+                    file.delete()
+                    continue
+                }
+                val id = outputName.matchEntire(file.name)?.groupValues?.get(1) ?: continue
+                if (id in keep) continue
+                val meta = stamp(file) ?: continue
+                val game = meta.optString("gameId")
+                if (meta.optString("job") != id) continue
+                if (game !in games) {
+                    file.delete()
+                    continue
+                }
+                if (game in corruptGames || meta.optString("target") != games[game]?.targetPackage) continue
+                val cur = records[game]
+                if (cur == null || installedJobIds[game] == cur.id || cur.state == "ERROR" ||
+                    (cur.state == "READY" && verified.getOrPut(game) { validFileInRoot(root, cur) })) {
+                    file.delete()
+                }
+            }
+
+            if (work != null) for (entry in entries) {
+                if (entry.id in corruptGames || !entry.id.matches(Regex("[a-zA-Z0-9_-]+"))) continue
+                val folder = File(work, entry.id)
+                if (staleWork(folder, entry)) deleteTreeSafe(folder)
+            }
+
+            val packages = File(root, "packages")
+            if (keepPackageShas.isNotEmpty() && packages.isPlainDirectory()) {
+                for (file in packages.listFiles().orEmpty()) {
+                    if (!file.isPlainFile()) continue
+                    val sha = packageName.matchEntire(file.name)?.groupValues?.get(1)
+                    if (file.name.endsWith(".part") || (sha != null && sha !in keepPackageShas)) file.delete()
+                }
+            }
+
+            val cache = File(root, "cache")
+            if (cache.isPlainDirectory()) {
+                val loaders = entries.map { "loader-${it.loaderSha}.zip" }.toSet()
+                for (file in cache.listFiles().orEmpty()) {
+                    if (!file.isPlainFile()) continue
+                    if (file.name.endsWith(".part") ||
+                        (file.name.startsWith("loader-") && file.name.endsWith(".zip") && file.name !in loaders)) {
+                        file.delete()
+                    }
+                }
+                val unity = File(cache, "unity-libs")
+                if (keepUnityVersions.isNotEmpty() && unity.isPlainDirectory()) {
+                    for (folder in unity.listFiles().orEmpty()) {
+                        if (unityName.matches(folder.name) && folder.name !in keepUnityVersions) deleteTreeSafe(folder)
+                    }
+                }
+            }
+            return retired
+        }
+
+        private fun pruneRetired(c: Context, retired: Set<String>) {
+            if (retired.isEmpty()) return
+            val channels = c.getSharedPreferences("channels", 0).edit()
+            val approved = c.getSharedPreferences("approved-lists", 0).edit()
+            for (game in retired) {
+                channels.remove(game)
+                for (channel in listOf("stable", "beta")) {
+                    val name = "$game-$channel.json"
+                    approved.remove(name).remove("$name.checked")
+                }
+            }
+            channels.apply()
+            approved.apply()
+        }
+
+        @Synchronized fun reclaimStorage(c: Context, entries: List<GameEntry>, games: List<GameUiState>) {
+            withStatus(c) { active ->
+                if (active) return@withStatus
+                val installedJobIds = games.mapNotNull { g -> g.installed?.job?.let { g.entry.id to it } }.toMap()
+                val keepPackageShas = entries.mapTo(mutableSetOf()) { it.modSha }
+                val keepUnityVersions = games.mapNotNullTo(mutableSetOf()) { it.source?.unity }
+                for (entry in entries) for (channel in listOf("stable", "beta")) {
+                    val release = ReleaseChannel.cached(c, entry, channel).entry?.release ?: continue
+                    keepPackageShas.add(release.sha)
+                    keepUnityVersions.add(release.unity)
+                }
+                val corruptGames = mutableSetOf<String>()
+                val records = readRecords(c, entries, corruptGames)
+                val retired = reclaimDirectory(c.filesDir, entries, records, installedJobIds,
+                    keepPackageShas, keepUnityVersions, corruptGames)
+                pruneRetired(c, retired)
+            }
+        }
+
+        private fun detectOomReason(c: Context, started: Long): String? {
+            if (Build.VERSION.SDK_INT < 30) return null
+            return runCatching {
+                val exit = c.getSystemService(ActivityManager::class.java)
+                    .getHistoricalProcessExitReasons(c.packageName, 0, 10)
+                    .filter { it.processName == "${c.packageName}:engine" && it.timestamp >= started }
+                    .maxByOrNull { it.timestamp } ?: return@runCatching null
+                if (exit.reason == ApplicationExitInfo.REASON_LOW_MEMORY ||
+                    (exit.reason == ApplicationExitInfo.REASON_SIGNALED && exit.status == 9 &&
+                        (exit.description?.contains("lmk", true) == true || exit.description?.contains("oom", true) == true))) {
+                    "메모리 부족으로 작업이 중단됐습니다. 다른 앱을 종료한 뒤 다시 시도해 주세요."
+                } else null
+            }.getOrNull()
+        }
+
+        private fun readRecords(c: Context, entries: List<GameEntry>, corruptGames: MutableSet<String>,
+                                recoverInterrupted: Boolean = false): Map<String, Job> {
+            val records = mutableMapOf<String, Job>()
+            for (entry in entries) {
+                val id = entry.id
+                val (x, job) = try {
+                    if (Files.notExists(path(c, id).toPath(), LinkOption.NOFOLLOW_LINKS)) continue
+                    val data = checkNotNull(record(c, id))
+                    data to checkNotNull(parse(data, id))
+                } catch (_: Exception) {
+                    corruptGames.add(id)
+                    continue
+                }
+                records[id] = if (recoverInterrupted && job.state == "RUNNING") {
+                    val old = runCatching { parse(JSONObject(x.optString("previous")), id) }.getOrNull()
+                    UnityDownloadWatch.discardInterrupted(File(c.filesDir, "cache/unity-libs"))
+                    val reason = if (job.stage == UnityDownloadWatch.TIMED_OUT) UnityDownloadWatch.MESSAGE
+                        else detectOomReason(c, job.started) ?: "작업 중단됨 · 다시 시도해 주세요."
+                    job.finishFailure(c, old, reason) { entry }
+                } else job
+            }
+            return records
+        }
+
+        // Read and recover under the same file lock as the worker.
+        @Synchronized fun snapshot(c: Context, entries: List<GameEntry>): Snapshot = try {
+            withStatus(c) { active ->
+                val corruptGames = mutableSetOf<String>()
+                val records = readRecords(c, entries, corruptGames, recoverInterrupted = !active)
+                if (active) swept = null else {
+                    val key = SweepKey(c.filesDir, entries, records, corruptGames)
+                    if (swept != key) runCatching {
+                        val retired = reclaimDirectory(c.filesDir, entries, records, corruptGames = corruptGames)
+                        pruneRetired(c, retired)
+                        swept = key
+                    }
+                }
+                Snapshot(records, active, gameErrors = corruptGames.associateWith {
+                    "작업 기록을 읽을 수 없습니다. 다시 만들어 주세요."
+                })
+            }
+        } catch (_: Exception) {
+            Snapshot(emptyMap(), false, "작업 상태를 읽을 수 없습니다. 저장 공간을 확인한 뒤 다시 시도하세요.")
         }
 
         private fun record(c:Context,game:String):JSONObject? {
             val f=path(c,game)
-            if(!f.isFile || f.length() !in 1L..65536L)return null
+            if(!f.isPlainFile() || f.length() !in 1L..65536L)return null
             val raw=f.readText()
             return runCatching{JSONObject(raw)}.getOrNull()
         }
@@ -188,7 +365,8 @@ data class Job(val id:String,val game:String,val state:String,val stage:String,v
                 require(x.getString("state") in setOf("RUNNING","ERROR","READY"))
                 require(x.getString("channel") in setOf("stable","beta"))
                 Job(id,game,x.getString("state"),x.getString("stage"),x.getString("message"),
-                    x.getLong("started"),x.getLong("sourceUpdated"),x.getString("dll"),x.optString("apkSha"),x.optString("appName"),x.getString("plan"),x.getString("channel"),x.getLong("targetUpdated"))
+                    x.getLong("started"),x.getLong("sourceUpdated"),x.getString("dll"),x.optString("apkSha"),x.optString("appName"),x.getString("plan"),x.getString("channel"),x.getLong("targetUpdated"),
+                    x.optLong("apkSize",0L),x.optLong("apkMtime",0L))
             }.getOrNull()
     }
 }

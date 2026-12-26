@@ -5,12 +5,59 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <GeneratePackageOnBuild>false</GeneratePackageOnBuild>
+    <EngineBinDir Condition="'$(EngineBinDir)' == ''">$(MSBuildThisFileDirectory)..\..\out\engine\android\assets\engine</EngineBinDir>
     <RestoreAdditionalProjectSources>$(RestoreAdditionalProjectSources);https://nuget.samboy.dev/v3/index.json</RestoreAdditionalProjectSources>
   </PropertyGroup>
-  <ItemGroup>
+  <ItemGroup Condition="'$(Cpp2IlSourceRoot)' != ''">
     <ProjectReference Include="$(Cpp2IlSourceRoot)/Cpp2IL.Core/Cpp2IL.Core.csproj" />
     <ProjectReference Include="$(InteropSourceRoot)/Il2CppInterop.Generator/Il2CppInterop.Generator.csproj" />
     <ProjectReference Include="$(PatcherSourceRoot)/src/LemonLoader.Patcher.Core/LemonLoader.Patcher.Core.csproj" />
     <ProjectReference Include="$(AsmResolverSourceRoot)/src/AsmResolver.DotNet/AsmResolver.DotNet.csproj" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(Cpp2IlSourceRoot)' == ''">
+    <Reference Include="AsmResolver">
+      <HintPath>$(EngineBinDir)\AsmResolver.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="AsmResolver.DotNet">
+      <HintPath>$(EngineBinDir)\AsmResolver.DotNet.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="AsmResolver.PE">
+      <HintPath>$(EngineBinDir)\AsmResolver.PE.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="AsmResolver.PE.File">
+      <HintPath>$(EngineBinDir)\AsmResolver.PE.File.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="AssetRipper.Primitives">
+      <HintPath>$(EngineBinDir)\AssetRipper.Primitives.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Cpp2IL.Core">
+      <HintPath>$(EngineBinDir)\Cpp2IL.Core.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="LibCpp2IL">
+      <HintPath>$(EngineBinDir)\LibCpp2IL.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Il2CppInterop.Common">
+      <HintPath>$(EngineBinDir)\Il2CppInterop.Common.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Il2CppInterop.Generator">
+      <HintPath>$(EngineBinDir)\Il2CppInterop.Generator.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="LemonLoader.Patcher.Core">
+      <HintPath>$(EngineBinDir)\LemonLoader.Patcher.Core.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Microsoft.Extensions.Logging.Abstractions">
+      <HintPath>$(EngineBinDir)\Microsoft.Extensions.Logging.Abstractions.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
   </ItemGroup>
 </Project>

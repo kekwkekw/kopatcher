@@ -2,6 +2,8 @@
 /.kotlin/
 **/build/
 **/.cxx/
+engine/**/bin/
+engine/**/obj/
 /out/
 /local.properties
 /app/src/main/assets/bundled/

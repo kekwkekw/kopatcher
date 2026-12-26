@@ -11,15 +11,18 @@ or production publication is involved. A test-only Context supplies in-memory
 preferences and a temporary files directory. No Android lifecycle is simulated.
 """
 import argparse
+import base64
 import io
 import json
 import os
 import subprocess
 import tempfile
+import time
 import zipfile
 from pathlib import Path
 
-from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import padding, rsa
 from signed_promotion import ASSETS, EDITION, TESTS, envelope, fields, verify
 
 
@@ -78,6 +81,112 @@ public class Context {
 """
 
 
+# android.jar has stub methods. Supply only the JSON operations used by the
+# decoder for these signed fixtures (objects, strings, integers, booleans and code lists).
+JSON_OBJECT = """package org.json;
+import java.io.*;
+import java.util.*;
+
+public class JSONObject {
+    private final Map<String,Object> fields = new LinkedHashMap<>();
+    public JSONObject(String raw) throws IOException {
+        StreamTokenizer t = new StreamTokenizer(new StringReader(raw));
+        if (t.nextToken() != '{') throw new IOException("expected object");
+        read(t);
+    }
+    private JSONObject(StreamTokenizer t) throws IOException { read(t); }
+    private void read(StreamTokenizer t) throws IOException {
+        if (t.nextToken() == '}') return;
+        do {
+            if (t.ttype != '"') throw new IOException("expected key");
+            String key = t.sval;
+            if (t.nextToken() != ':') throw new IOException("expected colon");
+            Object value = switch (t.nextToken()) {
+                case '"' -> t.sval;
+                case '{' -> new JSONObject(t);
+                case '[' -> new JSONArray(t);
+                case StreamTokenizer.TT_NUMBER -> (long)t.nval;
+                case StreamTokenizer.TT_WORD -> switch (t.sval) {
+                    case "true", "false" -> Boolean.valueOf(t.sval);
+                    case "null" -> null;
+                    default -> throw new IOException(t.toString());
+                };
+                default -> throw new IOException(t.toString());
+            };
+            fields.put(key,value);
+            if (t.nextToken() == '}') return;
+            if (t.ttype != ',') throw new IOException("expected comma");
+            t.nextToken();
+        } while (true);
+    }
+    public Iterator<String> keys() { return fields.keySet().iterator(); }
+    public boolean has(String k) { return fields.containsKey(k); }
+    public boolean isNull(String k) { return fields.get(k) == null; }
+    public String getString(String k) { return (String)fields.get(k); }
+    public String optString(String k) { return (String)fields.getOrDefault(k,""); }
+    public long getLong(String k) { return (Long)fields.get(k); }
+    public int getInt(String k) { return Math.toIntExact(getLong(k)); }
+    public boolean getBoolean(String k) { return (Boolean)fields.get(k); }
+    public JSONObject getJSONObject(String k) { return (JSONObject)fields.get(k); }
+    public JSONArray getJSONArray(String k) { return (JSONArray)fields.get(k); }
+    public JSONArray optJSONArray(String k) { return (JSONArray)fields.get(k); }
+}
+"""
+
+JSON_ARRAY = """package org.json;
+import java.io.*;
+import java.util.*;
+
+public class JSONArray {
+    private final List<Long> codes = new ArrayList<>();
+    JSONArray(StreamTokenizer t) throws IOException {
+        if (t.nextToken() == ']') return;
+        while (true) {
+            if (t.ttype != StreamTokenizer.TT_NUMBER) throw new IOException("expected code");
+            codes.add((long)t.nval);
+            if (t.nextToken() == ']') return;
+            if (t.ttype != ',') throw new IOException("expected comma");
+            t.nextToken();
+        }
+    }
+    public int length() { return codes.size(); }
+    public long getLong(int i) { return codes.get(i); }
+}
+"""
+
+
+def feed_fixtures(tmp, game):
+    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    (tmp / "fixture.der").write_bytes(key.public_key().public_bytes(
+        serialization.Encoding.DER, serialization.PublicFormat.SubjectPublicKeyInfo))
+    now = int(time.time())
+    dll = {game["dllPath"]: game["dllSha"]}
+    other_loader = "0" * 64
+    base = dict(schema=1, edition=game["id"], channel="stable", abi="arm64-v8a",
+                issued=now - 60, expires=now + 86400, minPatcher=game["minPatcher"],
+                loaderSha=game["loaderSha"], files=dll, sourceCodes=[204], unity="2021.3.43f1",
+                version="0.7.2", serial=6, bytes=1024, sha256=game["modSha"], enabled=True,
+                summary="fixture")
+
+    def write(name, **changes):
+        body = json.dumps({**base, **changes}).encode()
+        signature = key.sign(body, padding.PKCS1v15(), hashes.SHA256())
+        signed = dict(payload=base64.b64encode(body).decode(), signature=base64.b64encode(signature).decode())
+        (tmp / f"{name}.json").write_text(json.dumps(signed), encoding="utf-8")
+
+    renamed = {"Mods/next.dll": game["dllSha"], "Mods/extra.dll": game["dllSha"]}
+    write("future", minPatcher=2147483647, loaderSha=other_loader, files=renamed)
+    write("extra", files={**dll, "UserData/extra.txt": game["dllSha"]},
+          minSourceCode=203, blockedSourceCodes=[205])
+    write("wrong-loader", loaderSha=other_loader)
+    write("missing-dll", files=renamed)
+    write("skew", issued=now + 7200)
+    write("expired", issued=now - 7200, expires=now - 3600, minSourceCode=None)
+    for name, path in (("parent", "../evil.dll"), ("absolute", "/etc/passwd"),
+                       ("unknown", "unknown/a.dll"), ("backslash", r"Mods/a\b.dll")):
+        write(name, files={**dll, path: game["dllSha"]})
+
+
 def migration_fixtures(tmp, apks):
     def fixture(name, mod, helper, mixed=False):
         root = "assets/LemonLoader/deployment/Mods/"
@@ -106,7 +215,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--classpath", required=True)
     p.add_argument("--old-classes", type=Path)
-    p.add_argument("--old-code", type=int, choices=(27, 28), default=27)
+    p.add_argument("--old-code", type=int, choices=(27, 28, 29), default=27)
     p.add_argument("--source-apk", type=Path)
     p.add_argument("--gc-migration", nargs=2, type=Path, metavar=("ALPHA1_APK", "ALPHA2_APK"))
     p.add_argument("--java", default="java")
@@ -118,17 +227,19 @@ def main():
     assert [g["id"] for g in games] == ["girlscreation-r18", "lilyange-r18"], [g["id"] for g in games]
     game = next(g for g in games if g["id"] == EDITION)
     gc = next(g for g in games if g["id"] == "girlscreation-r18")
+    assert gc["minPatcher"] == 28 and game["minPatcher"] == 26
     assert gc["name"] == "걸즈 크리에이션 R" and gc["targetAppName"] == "걸크리R"
     assert gc["modAsset"] == "" and gc["dllPath"] == "Mods/GCCanvas.dll" and gc["allowedFiles"] == ["Mods/GCCanvas.dll"]
     fixture = [game[k] for k in ("loaderSha", "dllPath", "sourceCert", "sourcePackage", "targetPackage", "targetAppName")]
     fixture.extend(gc[k] for k in ("loaderSha", "dllPath", "dllSha", "modSha", "sourceCert", "sourcePackage", "targetPackage", "targetAppName", "artifact"))
     with tempfile.TemporaryDirectory() as sandbox:
         tmp = Path(sandbox)
-        runs = [(29, [])]
+        runs = [(30, [])]
         if args.gc_migration:
             migration_fixtures(tmp, args.gc_migration)
             fixture.append("--gc-migration")
         else:
+            feed_fixtures(tmp, game)
             key = serialization.load_der_public_key((ASSETS / "release.der").read_bytes())
             for serial, version in [(3, "0.7.0"), (5, "0.7.1")]:
                 fixture.extend(fields(verify(envelope(serial), key, game, serial, version)))
@@ -139,8 +250,11 @@ def main():
                 runs.insert(0, (args.old_code, [str(args.old_classes)]))
             else:
                 print("SKIP previous client (no --old-classes supplied)", flush=True)
-        (tmp / "Context.java").write_text(CONTEXT, encoding="utf-8")
-        inputs = [tmp / "Context.java", TESTS / "SignedPromotion.java", TESTS / "VersionMatrix.java"]
+        inputs = [TESTS / "SignedPromotion.java", TESTS / "VersionMatrix.java"]
+        for name, source in (("Context", CONTEXT), ("JSONObject", JSON_OBJECT), ("JSONArray", JSON_ARRAY)):
+            path = tmp / f"{name}.java"
+            path.write_text(source, encoding="utf-8")
+            inputs.append(path)
         subprocess.run([args.javac, "-encoding", "UTF-8", "-classpath", args.classpath,
                         "-d", sandbox, *map(str, inputs)], check=True)
         for code, old in runs:

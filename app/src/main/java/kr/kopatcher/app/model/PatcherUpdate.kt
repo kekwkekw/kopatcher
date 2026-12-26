@@ -78,7 +78,8 @@ object PatcherUpdate {
         val r=PatcherRelease(d.getLong("serial"),d.getLong("code"),d.getString("version"),
             d.getString("sha256"),d.getLong("bytes"),d.getLong("expires"),d.getBoolean("enabled"),
             d.getString("summary").take(150))
-        require(r.serial>0 && r.code>0 && r.size in 1..200000000L && issue<=System.currentTimeMillis()/1000+3600 &&
+        if(issue>System.currentTimeMillis()/1000+3600)throw ClockSkewException()
+        require(r.serial>0 && r.code>0 && r.size in 1..200000000L &&
             r.until-issue in 1L..31536000L && ReleaseChannel.versionFormat.matches(r.version) &&
             r.sha.matches(Regex("[0-9a-f]{64}")) && r.matchesClient())
         return r
@@ -90,7 +91,7 @@ object PatcherUpdate {
         return FeedState(app=prior,checked=checked)
     }
 
-    internal fun refresh(ctx:Context,onCached:(FeedState)->Unit={}):FeedState {
+    internal fun refresh(ctx:Context,force:Boolean=false,onCached:(FeedState)->Unit={}):FeedState {
         // Do not hold up the first listing or re-read large APKs on every resume.
         if(!scanned){
             val app=ctx.applicationContext
@@ -99,13 +100,24 @@ object PatcherUpdate {
         val prior=cached(ctx)
         onCached(prior)
         return try {
-            val buf=ByteArrayOutputStream()
-            ReleaseChannel.get(url+"?v="+System.currentTimeMillis(),65536,buf,metadata=true)
-            val result=decode(ctx,buf.toByteArray())
+            val prefs=ctx.getSharedPreferences("patcher-update",0)
+            val savedEtag=if(prior.app!=null && !prior.expired)prefs.getString("etag",null) else null
+            val resp=ReleaseChannel.getMetadata(ReleaseChannel.metadataUrl(url,force),65536,savedEtag)
+            if(resp.notModified){
+                require(prior.app!=null && !prior.expired)
+                val checked=System.currentTimeMillis()
+                val editor=prefs.edit().putLong("checked",checked)
+                resp.etag?.let{editor.putString("etag",it)}
+                if(!editor.commit())return prior.copy(error="패치기 목록 저장 실패 · 저장 공간을 확인하세요.")
+                return FeedState(app=prior.app,checked=checked)
+            }
+            val result=decode(ctx,resp.bytes)
             val checked=System.currentTimeMillis()
             require(result.until>checked/1000 && (prior.app==null || prior.app.accepts(result)))
-            val saved=ctx.getSharedPreferences("patcher-update",0).edit().putLong("checked",checked)
-                .putString("approved",buf.toString("UTF-8")).commit()
+            val editor=prefs.edit().putLong("checked",checked)
+                .putString("approved",String(resp.bytes,Charsets.UTF_8))
+            if(resp.etag==null)editor.remove("etag") else editor.putString("etag",resp.etag)
+            val saved=editor.commit()
             if(!saved)return FeedState(app=result,error="패치기 목록 저장 실패 · 저장 공간을 확인하세요.")
             FeedState(app=result,checked=checked)
         }catch(e:Exception){
@@ -113,13 +125,15 @@ object PatcherUpdate {
                 e.message=="HTTP 404" -> "패치기 공개 목록 없음"
                 e is java.net.SocketTimeoutException -> "패치기 목록 응답 시간 초과"
                 e is IOException -> "패치기 연결 실패"
+                e is ClockSkewException -> "기기 날짜·시간이 맞지 않습니다. 자동 날짜·시간 설정을 확인하세요."
                 else -> "패치기 목록 검증 실패"
             })
         }
     }
     @Suppress("DEPRECATION")
-    suspend fun download(ctx:Context,r:PatcherRelease,session:FeedSession):File=transfer.withLock {
-        // A cancelled Activity can still be blocked inside a socket read. Only the current
+    suspend fun download(ctx:Context,r:PatcherRelease,session:FeedSession,
+        onProgress:(Long,Long)->Unit={ _,_ -> }):File=transfer.withLock {
+        // A cancelled download can still be blocked inside a socket read. Only the current
         // owner may touch the output and it must check cancellation before publishing it.
         val owner=currentCoroutineContext()
         owner.ensureActive()
@@ -145,6 +159,7 @@ object PatcherUpdate {
         }
         if(runCatching{correctBytes(dst)}.getOrDefault(false)){
             verify(dst)
+            onProgress(r.size,r.size)
             return@withLock dst
         }
         owner.ensureActive()
@@ -157,7 +172,7 @@ object PatcherUpdate {
             // Never infer ownership of an arbitrary, incomplete APK from its name.
             if(!prefs.edit().putString("temporary",file.name).commit())throw IOException("임시 파일 정보 저장 실패")
             val address="https://github.com/kekwkekw/kopatcher/releases/download/kopatcher-v"+r.version+"/KoPatcher-v"+r.version+".apk"
-            FileOutputStream(file).use{ReleaseChannel.get(address,r.size,it,checkActive={owner.ensureActive()});it.fd.sync()}
+            ReleaseChannel.downloadResumable(address,r.size,file,checkActive={owner.ensureActive()},onProgress=onProgress)
             owner.ensureActive()
             require(correctBytes(file))
             verify(file)

@@ -82,10 +82,10 @@ class RuntimeProvider:ContentProvider(){
             val installed=g.installed ?: return false
             val target=g.modded ?: return false
             if(g.signature!=Signature.MATCH || installed.job!=r.job || installed.moduleId==null)return false
-            ctx.getSharedPreferences(RuntimeReceipt.prefsName(e.id),0).edit().putString("receipt",arg)
+            val saved=ctx.getSharedPreferences(RuntimeReceipt.prefsName(e.id),0).edit().putString("receipt",arg)
                 .putLong("received",System.currentTimeMillis()).putLong("updated",target.updated)
-                .putLong("code",target.versionCode).apply()
-            return true
+                .putLong("code",target.versionCode).commit()
+            return saved
         }
     }
     override fun onCreate()=true

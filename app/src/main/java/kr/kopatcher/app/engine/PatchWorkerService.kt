@@ -11,6 +11,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.IBinder
+import android.os.PowerManager
 import android.os.Process
 import android.os.SystemClock
 import kr.kopatcher.app.BuildConfig
@@ -18,6 +19,7 @@ import kr.kopatcher.app.MainActivity
 import kr.kopatcher.app.R
 import org.json.JSONObject
 import java.io.File
+import java.io.FileOutputStream
 import kr.kopatcher.app.model.*
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.concurrent.thread
@@ -38,15 +40,19 @@ class PatchWorkerService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent == null || !running.compareAndSet(false, true)) {
-            if (!running.get()) stopSelf(startId)
+        ensureChannel()
+        startForeground(NOTIF_ID, buildNotification("설치 파일 준비 중"))
+        if (intent == null) {
+            if (!running.get()) {
+                stopForeground(STOP_FOREGROUND_REMOVE)
+                stopSelf(startId)
+            }
             return START_NOT_STICKY
         }
+        if (!running.compareAndSet(false, true)) return START_NOT_STICKY
 
         val gameId=intent.getStringExtra("game") ?: ""
         val id=intent.getStringExtra("id") ?: ""
-        ensureChannel()
-        startForeground(NOTIF_ID,buildNotification("설치 파일 준비 중"))
         thread(name="KoPatcherWorker") {
           try {
             Job.lock(this).use { channel ->
@@ -71,8 +77,15 @@ class PatchWorkerService : Service() {
         return START_NOT_STICKY
     }
 
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        stopSelf(startId)
+        Process.killProcess(Process.myPid())
+    }
+
     private fun runJob(job:Job) {
         val gameId=job.game
+        var gameName=gameId
         val baseFilesDir=filesDir.canonicalFile
         val jobDir=File(baseFilesDir,"work/$gameId")
         val signedApk=job.apk(this)
@@ -84,9 +97,15 @@ class PatchWorkerService : Service() {
             watcher?.join()
         }
         val previous=Job.read(this,gameId)
+        val wl = getSystemService(PowerManager::class.java)
+            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "KoPatcher:PatchWorker").apply {
+                setReferenceCounted(false)
+                acquire(20L * 60L * 1000L)
+            }
         try {
                 job.save(this,previous)
                 val base=GameCatalogLoader.loadBundled(this).single{it.id==gameId}
+                gameName=base.name
                 require(job.channel in listOf("stable","beta"))
                 val entry=ReleaseChannel.resolve(this,base,job.channel)
                 check(job.appName==entry.targetAppName){"앱 이름이 바뀌었습니다. 다시 만들어 주세요."}
@@ -101,7 +120,6 @@ class PatchWorkerService : Service() {
                 val game=inspect(entry)
                 logOut.writeText("Job ${job.id} · $gameId\n")
                 val source=checkNotNull(game.source)
-                val gameName=entry.name
                 val sourcePackage=entry.sourcePackage
                 val sourceApkPath=source.sourceApkPath
                 val targetPackage=entry.targetPackage
@@ -111,7 +129,8 @@ class PatchWorkerService : Service() {
                 check(jobDir.mkdirs())
                 signedApk.parentFile!!.mkdirs()
                 // Keep the prior output until the replacement has passed verification.
-                JobDiagnostics.requireSpace(baseFilesDir.usableSpace,File(sourceApkPath).length())
+                val prevOutputBytes = previous?.takeIf { it.state == "READY" }?.apk(this)?.takeIf { it.isFile }?.length() ?: 0L
+                JobDiagnostics.requireSpace(baseFilesDir.usableSpace, File(sourceApkPath).length(), prevOutputBytes, isManagedRuntimeReady())
                 val managedDir=prepareManagedRuntime()
                 val cacheDir=File(baseFilesDir,"cache").apply{mkdirs()}
                 val unityCacheDir=File(cacheDir,"unity-libs").apply{mkdirs()}
@@ -181,7 +200,7 @@ class PatchWorkerService : Service() {
                 }
 
                 System.loadLibrary("kopatcher_host")
-                val memLimitMb = computeMemoryLimitMb()
+                val memLimitMb = computeMemoryLimitMb(logOut)
                 val exitCode = runCoreClrEngine(
                     managedDir.canonicalPath,
                     File(applicationInfo.nativeLibraryDir).canonicalPath,
@@ -207,7 +226,7 @@ class PatchWorkerService : Service() {
                         appendLine(engineLog.readText())
                     }
                 }
-                logOut.writeText(combined)
+                logOut.appendText(combined)
 
                 val resultFile = File(jobDir, "result.json")
                 if (exitCode != 0 || !unsignedApk.isFile) {
@@ -218,6 +237,8 @@ class PatchWorkerService : Service() {
                     }
                     error(errDetail.ifBlank { "패치 엔진 실패 (code=$exitCode)" })
                 }
+                runCatching { Job.deleteTreeSafe(File(jobDir, "gen")) }
+                runCatching { Job.deleteTreeSafe(File(jobDir, "deployment")) }
 
                 job.copy(stage="SignApk",message="7/7 · 서명과 설치 파일 확인 중").save(this,previous)
                 updateNotification("$gameName: APK 정렬 및 서명 중...")
@@ -236,10 +257,16 @@ class PatchWorkerService : Service() {
                 // selected release and installed packages once before publishing READY.
                 BuildStamp.verify(this,signedApk,game,job.id)
                 val sha=signedApk.inputStream().digest256()
-                val latest=inspect(ReleaseChannel.resolve(this,base,job.channel))
-                check(latest.source?.versionCode==source.versionCode){"원본 버전이 변경되었습니다."}
-                job.copy(state="READY",stage="Ready",message="설치 준비 완료",apkSha=sha).save(this)
+                val latest=ReleaseChannel.resolve(this,base,job.channel)
+                check(latest.release?.enabled != false) { "모드 배포 상태가 변경되었습니다." }
+                if (latest.version != entry.version) {
+                    throw IllegalStateException("빌드 도중 새 모드(${latest.version})가 공개됐습니다.")
+                }
+                check(inspect(latest).source?.versionCode==source.versionCode){"원본 버전이 변경되었습니다."}
+                job.copy(state="READY",stage="Ready",message="설치 준비 완료",apkSha=sha,
+                    apkSize=signedApk.length(),apkMtime=signedApk.lastModified()).save(this)
                 if(previous!=null && previous.id!=job.id)runCatching{previous.apk(this).delete()}
+                postResultNotification("$gameName 한글판 준비 완료", "탭해서 설치를 계속하세요.")
         } catch(t:Throwable) {
             finishWatching()
             runCatching { logOut.appendText(t.stackTraceToString()) }
@@ -248,7 +275,11 @@ class PatchWorkerService : Service() {
             job.finishFailure(this,previous,message){
                 GameCatalogLoader.loadBundled(this).single{it.id==gameId}
             }
-        } finally { job.discardWork(this) }
+            postResultNotification("$gameName 한글판 만들기 실패", message)
+        } finally {
+            if (wl.isHeld) runCatching { wl.release() }
+            job.discardWork(this)
+        }
     }
 
     private fun bundle(name:String,hash:String,file:File):File {
@@ -262,22 +293,36 @@ class PatchWorkerService : Service() {
         return file
     }
 
-    private fun prepareManagedRuntime(): File {
+    private fun managedRuntimeMarker(base: File): File {
         val stamp = runCatching {
             packageManager.getPackageInfo(packageName, 0).lastUpdateTime
         }.getOrDefault(BuildConfig.VERSION_CODE.toLong())
+        return File(base, ".ready-$stamp")
+    }
+
+    private fun isManagedRuntimeReady(): Boolean =
+        managedRuntimeMarker(File(filesDir.canonicalFile, "engine-runtime")).isFile
+
+    private fun prepareManagedRuntime(): File {
         val base = File(filesDir.canonicalFile, "engine-runtime")
-        val marker = File(base, ".ready-$stamp")
+        val marker = managedRuntimeMarker(base)
         if (marker.isFile) return base
+        val files = assets.list("engine").orEmpty()
+        check(files.isNotEmpty() && "KoPatcher.Engine.dll" in files) { "엔진 에셋(assets/engine)이 비어 있습니다." }
         base.deleteRecursively()
         base.mkdirs()
-        val files = assets.list("engine") ?: error("엔진 에셋(assets/engine)이 비어 있습니다.")
         for (name in files) {
             assets.open("engine/$name").use { input ->
                 File(base, name).outputStream().use { output -> input.copyTo(output) }
             }
         }
-        marker.writeText("ok")
+        val tmp = File(base, marker.name + ".tmp")
+        try {
+            FileOutputStream(tmp).use { it.write("ok".toByteArray()); it.fd.sync() }
+            android.system.Os.rename(tmp.path, marker.path)
+        } finally {
+            tmp.delete()
+        }
         return base
     }
 
@@ -288,16 +333,15 @@ class PatchWorkerService : Service() {
         return name==packageName+":engine"
     }
 
-    private fun computeMemoryLimitMb(): Int {
+    private fun computeMemoryLimitMb(logOut: File): Int {
         val am = getSystemService(ActivityManager::class.java)
         val memInfo = ActivityManager.MemoryInfo()
         am.getMemoryInfo(memInfo)
         val totalMb = (memInfo.totalMem / (1024L * 1024L)).toInt()
-        return when {
-            totalMb >= 8000 -> 2560
-            totalMb >= 5500 -> 1792
-            else -> 1280
-        }
+        val availMb = (memInfo.availMem / (1024L * 1024L)).toInt()
+        val memLimitMb = JobDiagnostics.computeMemoryLimitMb(totalMb, availMb)
+        logOut.appendText("Memory: total=${totalMb}MB avail=${availMb}MB limit=${memLimitMb}MB\n")
+        return memLimitMb
     }
 
     private fun stageToKorean(stage: String): String = when (stage) {
@@ -315,6 +359,26 @@ class PatchWorkerService : Service() {
         nm.createNotificationChannel(
             NotificationChannel(CHANNEL_ID, "한글패치 진행 상태", NotificationManager.IMPORTANCE_LOW)
         )
+        nm.createNotificationChannel(
+            NotificationChannel(CHANNEL_RESULT_ID, "한글패치 완료 알림", NotificationManager.IMPORTANCE_DEFAULT)
+        )
+    }
+
+    private fun postResultNotification(title: String, text: String) {
+        try {
+            val pending = PendingIntent.getActivity(
+                this, 0, Intent(this, MainActivity::class.java),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            val notification = Notification.Builder(this, CHANNEL_RESULT_ID)
+                .setSmallIcon(R.drawable.ic_launcher_fg)
+                .setContentTitle(title)
+                .setContentText(text)
+                .setAutoCancel(true)
+                .setContentIntent(pending)
+                .build()
+            getSystemService(NotificationManager::class.java).notify(NOTIF_RESULT_ID, notification)
+        } catch (_: SecurityException) {}
     }
 
     private fun buildNotification(text: String): Notification {
@@ -342,6 +406,8 @@ class PatchWorkerService : Service() {
     companion object {
         const val CHANNEL_ID = "kopatcher_progress"
         const val NOTIF_ID = 1001
+        const val CHANNEL_RESULT_ID = "kopatcher_result"
+        const val NOTIF_RESULT_ID = 1002
 
     }
 }
