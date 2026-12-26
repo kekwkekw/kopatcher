@@ -1,0 +1,26 @@
+{
+  "stage": "released",
+  "sourceBase": "a5f35b91e9491fa4e77d4c3a8487e38970ea1877",
+  "sourceFile": "KoPatcher-2.2.1-source.zip",
+  "sourceSha256": "60a3e81b80e422d5e77cbe07dfec3b5d1ebade64b791a4b0d88b6eeedf3b99c0",
+  "artifact": "KoPatcher-v2.2.1.apk",
+  "metadata": {
+    "bytes": 54363713,
+    "channel": "stable",
+    "code": 31,
+    "enabled": true,
+    "expires": 1829845747,
+    "issued": 1798309747,
+    "package": "kr.kopatcher.app",
+    "schema": 1,
+    "serial": 8,
+    "sha256": "ea57216a689cce66d13f1b7e6ece7bf261fb479160a0e12c132585046a075c68",
+    "summary": "설치 완료 판정 및 설치 재개 안내 개선, 전용 E5-1 아이콘과 Apache-2.0 라이선스 고지 적용",
+    "type": "patcher",
+    "version": "2.2.1"
+  },
+  "signed": {
+    "payload": "eyJieXRlcyI6NTQzNjM3MTMsImNoYW5uZWwiOiJzdGFibGUiLCJjb2RlIjozMSwiZW5hYmxlZCI6dHJ1ZSwiZXhwaXJlcyI6MTgyOTg0NTc0NywiaXNzdWVkIjoxNzk4MzA5NzQ3LCJwYWNrYWdlIjoia3Iua29wYXRjaGVyLmFwcCIsInNjaGVtYSI6MSwic2VyaWFsIjo4LCJzaGEyNTYiOiJlYTU3MjE2YTY4OWNjZTY2ZDEzZjFiN2U2ZWNlN2JmMjYxZmI0NzkxNjBhMGUxMmMxMzI1ODUwNDZhMDc1YzY4Iiwic3VtbWFyeSI6IuyEpOy5mCDsmYTro4wg7YyQ7KCVIOuwjyDshKTsuZgg7J6s6rCcIOyViOuCtCDqsJzshKAsIOyghOyaqSBFNS0xIOyVhOydtOy9mOqzvCBBcGFjaGUtMi4wIOudvOydtOyEoOyKpCDqs6Dsp4Ag7KCB7JqpIiwidHlwZSI6InBhdGNoZXIiLCJ2ZXJzaW9uIjoiMi4yLjEifQ==",
+    "signature": "UcjoS8j1LT0+62NoEhx29ZAitg7mG/VaOFFG1ut5+PjDTUubRXF+/0O88/JbJbe0AbkoSyCIMvO88CjMTueLRdrhqR5qStZdldZL8mKYsXIlZFpgiJUPQLDB+mbQqeWDM3UZnosU/L0cz0JNqROQdpeN3+yjB4zHKbr/zF+eyYQ1+qR9xs991w0Rg13khZvfZZQnKeiq+wn/9iYwlq+mG0YBTgnfSCXoUhvIHCj36tuqNvJRayfu1OvSe7lw7Fr+yAX/iHycHHBT7H/xfa6ue4UVG2c9Em4IZBbLNAQ/zhMc1nza9AK/cYK/YNQ6IY6vrlfBm0evT22Edp+qFkBpCjfVjgI8VMRNLtcR4+VXfaQWNXoa0Gk9rDTcTCGzHBl3zbJIiU7Cqz8enA2xvzFUm5TF1bgH9PRFkCbS3HZTrTYSBC7/dsfVoz6ZiSLblgttluG3DFFKDrghkj0ty4CHEc/HxkU4li7hf3qlPXh1etgsjcNgKrTlELEi380SLHoG"
+  }
+}
