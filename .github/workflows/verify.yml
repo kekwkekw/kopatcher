@@ -24,7 +24,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '21'
@@ -35,7 +35,11 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '9.8.0'
-      - run: gradle :app:compileReleaseKotlin :app:compileReleaseJavaWithJavac --no-daemon --console=plain
+      - name: Compile release Kotlin and Java
+        env:
+          ANDROID_NDK_HOME: ''
+          ANDROID_NDK_ROOT: ''
+        run: gradle :app:compileReleaseKotlin :app:compileReleaseJavaWithJavac --no-daemon --console=plain
       - name: Resolve release classpath
         shell: bash
         run: |
