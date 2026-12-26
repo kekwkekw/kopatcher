@@ -49,9 +49,17 @@ def check_mod_files(info, game, strict_catalog_files=False):
     files = info['files']
     check(isinstance(files, dict) and all(is_safe_mod_path(name) for name in files))
     check(game['dllPath'] in files)
+    catalog_files = sorted(files) == sorted(game['allowedFiles'])
     if strict_catalog_files:
-        check(sorted(files) == sorted(game['allowedFiles']))
-    validate_source_limits(info.get('minSourceCode'), info.get('blockedSourceCodes', []))
+        check(catalog_files)
+    min_source = info.get('minSourceCode')
+    blocked = info.get('blockedSourceCodes', [])
+    source_codes = info.get('sourceCodes', [])
+    validate_source_limits(min_source, blocked)
+    check(not (set(blocked) & set(source_codes)))
+    needs_v30 = not catalog_files or min_source is not None or bool(blocked)
+    if needs_v30:
+        check(info.get('minPatcher', 0) >= 30)
 
 
 def verify_archive(feed, zip_path, info, strict_catalog_files=False):

@@ -20,7 +20,8 @@ else:
 
 
 EXPECTED_PATCHER_CERT = 'cd90ac8ff1ed0173defe6b8033e2edc6ba2acc17729cd19a126c73846d414e69'
-TOOLCHAIN = Path(r'D:\A90_ROOT\_shared\config\toolchain.local.json')
+_tc = os.environ.get('KOPATCHER_TOOLCHAIN_CONFIG')
+TOOLCHAIN = Path(_tc) if _tc else (ROOT.parent.parent / '_shared/config/toolchain.local.json')
 
 
 def apk_tools():

@@ -50,6 +50,7 @@ class MainActivity : ComponentActivity() {
     private var legacy by mutableStateOf(false)
     private var recovery by mutableStateOf<GameUiState?>(null)
     private var pendingOverride by mutableStateOf<GameUiState?>(null)
+    private var pendingContinueOverride by mutableStateOf<Pair<GameUiState, Job>?>(null)
     private var auto:String?=null
     private var requestedGame:String?=null
     private var foreground=false
@@ -63,7 +64,7 @@ class MainActivity : ComponentActivity() {
     private val notifPermLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { _ ->
         pendingStartAfterPerm?.let {
             pendingStartAfterPerm = null
-            startPatchNow(it)
+            begin(it)
         }
     }
 
@@ -91,6 +92,16 @@ class MainActivity : ComponentActivity() {
                                 begin(g)
                             }){Text("계속")}},
                             dismissButton={TextButton(onClick={pendingOverride=null}){Text("취소")}})
+                    }
+                    pendingContinueOverride?.let { (g, job) ->
+                        val warnings = g.overrideWarnings
+                        AlertDialog(onDismissRequest={pendingContinueOverride=null},title={Text(warnings.first().title)},
+                            text={Text(warnings.joinToString("\n\n") { it.message })},
+                            confirmButton={TextButton(enabled=canChange,onClick={
+                                pendingContinueOverride=null
+                                install(job)
+                            }){Text("계속")}},
+                            dismissButton={TextButton(onClick={pendingContinueOverride=null}){Text("취소")}})
                     }
                     recovery?.let { g->
                         val warnings = g.overrideWarnings.filter {
@@ -239,10 +250,10 @@ class MainActivity : ComponentActivity() {
                         LaunchedEffect(dl,foregroundState) {
                             if(foregroundState && foreground && autoOpenedPatcherApk!=dl.apk.path){
                                 autoOpenedPatcherApk=dl.apk.path
-                                openInstaller(dl.apk)
+                                openPatcherApk(dl, feed, published)
                             }
                         }
-                        Button(enabled=canChange,onClick={openInstaller(dl.apk)}){Text("다운로드 완료 · 설치 열기")}
+                        Button(enabled=canChange,onClick={openPatcherApk(dl, feed, published)}){Text("다운로드 완료 · 설치 열기")}
                     }
                     dl is PatcherDownloadState.Failed -> {
                         Text(dl.message,color=MaterialTheme.colorScheme.error)
@@ -336,7 +347,13 @@ class MainActivity : ComponentActivity() {
                     Text("배포 정보가 만료됐습니다. 갱신이 어려우면 이전 승인본으로 만든 설치 파일을 사용할 수 있습니다.",color=Color(0xff913821))
                 if(canContinue && !installAllowed)
                     Text("설치 파일이 준비됐습니다. 이 앱의 설치 권한을 허용한 뒤 돌아와 ‘설치 계속’을 누르세요.")
-                if(canContinue) Button(modifier=Modifier.fillMaxWidth(),enabled=gameCanChange,onClick={install(candidate)}){
+                if(canContinue) Button(modifier=Modifier.fillMaxWidth(),enabled=gameCanChange && !feed.checking,onClick={
+                    when {
+                        !installAllowed -> install(candidate)
+                        g.overrideWarnings.isNotEmpty() -> pendingContinueOverride = g to candidate
+                        else -> install(candidate)
+                    }
+                }){
                     Text(when {
                         !installAllowed -> "앱 설치 권한 설정"
                         due -> "이전 승인본으로 설치 계속"
@@ -372,6 +389,15 @@ class MainActivity : ComponentActivity() {
         note=""
         autoOpenedPatcherApk=null
         feeds.startPatcherDownload(this,next)
+    }
+    private fun openPatcherApk(dl: PatcherDownloadState.Ready, feed: FeedState, published: PatcherRelease?) {
+        if (dl.apk.isFile && dl.apk.length() == dl.target.size && !feed.checking && feed.confirmed &&
+            published == dl.target && dl.target.newer && PatcherUpdate.cached(this).app == dl.target) {
+            openInstaller(dl.apk)
+        } else {
+            feeds.clearPatcherDownload()
+            note = "패치기 설치 파일이 변경되었거나 만료되었습니다. 업데이트를 다시 확인해 주세요."
+        }
     }
     private fun openInstaller(file:File){
         val uri=FileProvider.getUriForFile(this,"$packageName.fileprovider",file)
@@ -522,7 +548,7 @@ class MainActivity : ComponentActivity() {
 
     private fun eligibleNow(job:Job):Boolean {
         val key=key(job.game)
-        return job.channel==key.channel && gameErrors[job.game]==null &&
+        return job.channel==key.channel && !feeds[key].checking && gameErrors[job.game]==null &&
             job.eligible(games.find{it.entry.id==job.game}?.let(::selected))
     }
 

@@ -1,0 +1,41 @@
+name: 오류 신고
+description: KoPatcher 사용 중 발생한 문제를 알려 주세요.
+body:
+  - type: input
+    id: patcher
+    attributes:
+      label: KoPatcher 버전
+      placeholder: "2.2.1"
+    validations:
+      required: true
+  - type: input
+    id: game
+    attributes:
+      label: 게임 및 원본 버전
+      description: 게임 이름과 설치한 원본 게임의 버전을 적어 주세요.
+    validations:
+      required: true
+  - type: input
+    id: mod
+    attributes:
+      label: 모드 버전/채널
+      description: 게임 카드에 표시된 모드 버전과 선택한 채널을 적어 주세요.
+  - type: input
+    id: device
+    attributes:
+      label: 기기 및 Android 버전
+    validations:
+      required: true
+  - type: textarea
+    id: symptoms
+    attributes:
+      label: 발생 단계 및 증상
+      description: 어떤 순서로 진행했는지, 어느 단계에서 어떤 증상이나 오류 메시지가 나타났는지 적어 주세요.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: 진단 로그
+      description: ‘진단 로그 공유’ 내용을 붙여넣어 주세요. 개인키, 키 저장소, 세션 토큰, 개인정보는 포함하지 마세요.
+      render: text

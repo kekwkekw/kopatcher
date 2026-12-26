@@ -183,7 +183,7 @@ class ReleaseChecks(unittest.TestCase):
             z.writestr(DLL, managed_dll())
         raw = original.read_bytes()
         first = self.build(archive=original)
-        info = self.build('--code', '205', '--min-source-code', '203', '--block-code', '209',
+        info = self.build('--minimum', '30', '--code', '205', '--min-source-code', '203', '--block-code', '209',
                           '--block-code', '208', '--block-code', '209', archive=self.archive)
         self.assertEqual(info['serial'], first['serial'] + 1)
         self.assertEqual(info['sourceCodes'], [204, 205])
@@ -198,25 +198,46 @@ class ReleaseChecks(unittest.TestCase):
     def test_source_limits(self):
         for flag in ('--min-source-code', '--block-code'):
             with self.assertRaises(ValueError):
-                self.build(flag, '0')
-        info = self.build()
+                self.build('--minimum', '30', flag, '0')
+        info = self.build('--minimum', '30')
         for key, value in (('minSourceCode', 0), ('minSourceCode', True), ('blockedSourceCodes', None),
                            ('blockedSourceCodes', [False]), ('blockedSourceCodes', [-1]), ('version', '1.0.09')):
             with self.assertRaises(ValueError):
                 verify.verify_archive(self.mod_feed, self.archive, {**info, key: value})
 
+    def test_overlapping_source_codes(self):
+        with self.assertRaisesRegex(ValueError, 'blockedSourceCodes overlaps sourceCodes'):
+            self.build('--minimum', '30', '--block-code', '204')
+        info = self.build('--minimum', '30', '--block-code', '209')
+        with self.assertRaises(ValueError):
+            verify.verify_archive(self.mod_feed, self.archive, {**info, 'blockedSourceCodes': [204, 209]})
+
+    def check_v30_policy(self, *options):
+        with self.assertRaisesRegex(ValueError, 'requires --minimum >= 30'):
+            self.build('--minimum', '29', *options)
+        info = self.build('--minimum', '30', *options)
+        self.assertEqual(info['minPatcher'], 30)
+        verify.verify_archive(self.mod_feed, self.archive, info)
+        with self.assertRaises(ValueError):
+            verify.verify_archive(self.mod_feed, self.archive, {**info, 'minPatcher': 29})
+        return info
+
+    def test_source_policy_minimum(self):
+        for flag, code in (('--min-source-code', '203'), ('--block-code', '209')):
+            with self.subTest(flag=flag):
+                self.check_v30_policy(flag, code)
+
     def test_extra_file(self):
         extra = self.input / 'UserData/extra.txt'
         extra.parent.mkdir()
         extra.write_bytes(b'fixture')
-        info = self.build()
+        info = self.check_v30_policy()
         self.assertIn('UserData/extra.txt', info['files'])
-        verify.verify_archive(self.mod_feed, self.archive, info)
         with self.assertRaises(ValueError):
             verify.verify_archive(self.mod_feed, self.archive, info, strict_catalog_files=True)
         for archive in (None, self.archive):
             with self.assertRaises(ValueError):
-                self.build('--strict-catalog-files', archive=archive)
+                self.build('--minimum', '30', '--strict-catalog-files', archive=archive)
 
     def test_unsafe_zip(self):
         archive = self.root / ZIP_NAME
@@ -335,5 +356,23 @@ class ReleaseChecks(unittest.TestCase):
                 verify.check_all_channels(self.root)
 
 
-if __name__ == '__main__':
+def check_license_files():
+    for name in (
+        'LICENSE',
+        'NOTICE',
+        'THIRD_PARTY_LICENSES/LGPL-3.0.txt',
+        'THIRD_PARTY_LICENSES/LemonLoader-NOTICE.txt',
+        'THIRD_PARTY_LICENSES/THIRD_PARTY_NOTICES.md',
+    ):
+        path = ROOT / name
+        if not path.is_file() or not path.stat().st_size:
+            raise AssertionError(f'Missing or empty license file: {name}')
+
+
+def main():
+    check_license_files()
     unittest.main(verbosity=2)
+
+
+if __name__ == '__main__':
+    main()

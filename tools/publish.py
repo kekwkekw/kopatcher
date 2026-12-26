@@ -187,9 +187,15 @@ def build(args, key=None, public_key_bytes=None):
     min_source = getattr(args, 'min_source_code', None)
     blocked = getattr(args, 'block_code', [])
     validate_source_limits(min_source, blocked)
+    source_codes = args.code
+    if set(blocked) & set(source_codes):
+        raise ValueError('blockedSourceCodes overlaps sourceCodes')
 
     name = game['artifact'] + '-v' + version + '.zip'
     body, file_hashes, dll = package(args, game, name)
+    needs_v30 = sorted(file_hashes) != sorted(game['allowedFiles']) or min_source is not None or bool(blocked)
+    if needs_v30 and minimum < 30:
+        raise ValueError('Using extra mod files, minSourceCode, or blockedSourceCodes requires --minimum >= 30')
     supplied = str(uuid.UUID(args.module_id)) if args.module_id is not None else None
     if getattr(args, 'allow_non_pe_dll', False) and not dll.startswith(b'MZ'):
         module_id = supplied
@@ -223,7 +229,7 @@ def build(args, key=None, public_key_bytes=None):
     release = dict(schema=1, edition=args.edition, channel=args.channel, serial=seq,
                    issued=now, expires=now + args.days * 86400, version=version,
                    enabled=not args.withdraw, bytes=len(body), sha256=sha, files=file_hashes,
-                   sourceCodes=args.code, unity=args.unity, loaderSha=game['loaderSha'],
+                   sourceCodes=source_codes, unity=args.unity, loaderSha=game['loaderSha'],
                    minPatcher=minimum, abi='arm64-v8a', summary=args.summary)
     if module_id is not None:
         release['moduleId'] = module_id

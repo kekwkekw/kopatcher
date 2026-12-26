@@ -1,0 +1,47 @@
+=== LemonLoader v0.7.4-android.4 (NOTICE.txt) ===
+
+MelonLoader
+Copyright 2020-2022 Lava Gang
+
+This product contains software (https://github.com/LavaGang/MelonLoader)
+developed by Lava Gang and licensed under Apache-2.0.
+
+LemonLoader Android port
+Copyright 2026 Jitsu
+
+This product includes Java.Interop from dotnet/android, licensed under MIT.
+Copyright (c) .NET Foundation Contributors. See licenses/Java.Interop/LICENSE.
+
+This product includes plthook (https://github.com/kubo/plthook):
+
+Copyright 2013-2024 Kubo Takehiro <kubo@jiubao.org>
+
+Redistribution and use in source and binary forms, with or without modification,
+are permitted provided that the following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice, this
+   list of conditions and the following disclaimer.
+2. Redistributions in binary form must reproduce the above copyright notice,
+   this list of conditions and the following disclaimer in the documentation
+   and/or other materials provided with the distribution.
+
+THIS SOFTWARE IS PROVIDED BY THE AUTHORS "AS IS" AND ANY EXPRESS OR IMPLIED
+WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT
+SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT,
+INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR
+PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY,
+WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
+ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
+POSSIBILITY OF SUCH DAMAGE.
+
+=== LemonLoader.Patcher (NOTICE) ===
+
+LemonLoader Patcher
+Copyright 2026 Jitsu
+
+Licensed under the Apache License, Version 2.0.
+
+Distributed packages include independently licensed third-party software. Their
+license files and source provenance are shipped with the corresponding tools.

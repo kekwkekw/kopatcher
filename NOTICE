@@ -1,0 +1,68 @@
+KoPatcher
+Copyright 2026 kekwkekw
+
+Official free open-source repository: https://github.com/kekwkekw/kopatcher
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+
+Brand, Artwork, and Signing Keys Reservation
+-------------------------------------------
+Section 6 of the Apache License, Version 2.0 does not grant permission to
+use the KoPatcher name or branding except as described in that section.
+The Apache-2.0 code license grants no rights to the following items,
+which remain reserved by kekwkekw:
+
+- The KoPatcher name, logos, and branding.
+- The custom E5-1 app icon assets:
+  app/src/main/res/drawable-*/kp_e51_art.png
+  app/src/main/res/mipmap-anydpi-v26/ic_kopatcher_e51.xml
+  app/src/main/res/values/kp_e51.xml
+- Any future original character or UI artwork added to the app.
+- Official release signing keys, including the private keys corresponding
+  to app/src/main/assets/release.der, and the authority to publish releases
+  or feeds under the official signed feed trust chain.
+
+Upstream & Third-Party Notices
+-----------------------------
+MelonLoader
+Copyright 2020-2022 Lava Gang
+Apache-2.0
+
+LemonLoader and LemonLoader.Patcher
+Copyright 2026 Jitsu
+Apache-2.0
+Both upstream notices are preserved in THIRD_PARTY_LICENSES/LemonLoader-NOTICE.txt.
+
+Il2CppInterop.Common, Il2CppInterop.Generator 1.5.3, Il2CppInterop.Runtime
+and Il2CppInterop.HarmonySupport are dynamically loaded DLLs licensed under
+LGPL-3.0-only. The Pass16 single-thread modification shipped in
+Il2CppInterop.Generator.dll is available under LGPL-3.0-only in
+engine/patches/pass16.patch. See engine/patches/README.md for rebuild and
+replacement instructions and THIRD_PARTY_LICENSES/LGPL-3.0.txt for the full
+license text.
+
+MorpheApp/ARSCLib, Android apksig, AndroidX / Jetpack Compose and Dobby:
+Apache-2.0
+Bouncy Castle (bcpkix-jdk18on): MIT-style Bouncy Castle License
+.NET Runtime (including host_runtime_contract.h and crypto.jar): MIT
+Cpp2IL, AsmResolver, AssetRipper.Primitives, AssetRipper.CIL, Disarm,
+StableNameDotNet, Iced, MonoMod and HarmonyX: MIT
+QuestPatcher.Axml: Zlib
+Capstone: BSD-3-Clause
+plthook: BSD-2-Clause
+
+See THIRD_PARTY_LICENSES/THIRD_PARTY_NOTICES.md for the component inventory,
+upstream sources and license references.
+
+Per-game translation mods downloaded at runtime and third-party game files
+are independent works governed by their own licenses and terms.

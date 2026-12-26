@@ -38,7 +38,12 @@ object PatcherUpdate {
 
     @Suppress("DEPRECATION")
     private fun installedSigner(ctx:Context):String {
-        val certs=ctx.packageManager.getPackageInfo(ctx.packageName,PackageManager.GET_SIGNATURES).signatures
+        val certs = if (Build.VERSION.SDK_INT >= 28) {
+            ctx.packageManager.getPackageInfo(ctx.packageName, PackageManager.GET_SIGNING_CERTIFICATES)
+                .signingInfo?.apkContentsSigners
+        } else {
+            ctx.packageManager.getPackageInfo(ctx.packageName, PackageManager.GET_SIGNATURES).signatures
+        }
         return ApkFinalizer.sha256Hex(requireNotNull(certs?.singleOrNull()).toByteArray())
     }
 

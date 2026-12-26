@@ -1,6 +1,13 @@
 # KoPatcher
 
+[![Latest Release](https://img.shields.io/github/v/release/kekwkekw/kopatcher?filter=kopatcher-v*&label=Latest%20Release)](https://github.com/kekwkekw/kopatcher/releases/latest)
+[![Verify](https://github.com/kekwkekw/kopatcher/actions/workflows/verify.yml/badge.svg)](https://github.com/kekwkekw/kopatcher/actions/workflows/verify.yml)
+[![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue)](LICENSE)
+
 Android의 원본 게임을 읽어 별도 한글판을 기기에서 만드는 설치기입니다. 원본 게임·계정·저장 데이터는 배포하지 않습니다.
+
+> **KoPatcher 및 공식 배포 모드는 무료 오픈소스입니다.** 공식 배포처는 <https://github.com/kekwkekw/kopatcher>입니다.
+> GitHub Releases에는 패치기 APK(`kopatcher-v*`)와 게임별 모드 ZIP이 함께 게시됩니다. **패치기 APK만 직접 설치하세요.** 게임 모드는 패치기가 자동으로 내려받습니다.
 
 ## 설치와 업데이트
 
@@ -12,13 +19,13 @@ Android의 원본 게임을 읽어 별도 한글판을 기기에서 만드는 �
 4. Android 설치를 마치고 한글판을 한 번 실행합니다. 패치기로 돌아가면 마지막 실행 버전과 번역 동기화 상태를 확인할 수 있습니다. 실행 기록은 기기에만 저장됩니다. 초기화가 반복해서 실패하면 ‘한글판 복구’를 사용합니다.
 5. 번역 데이터는 게임의 모드가 별도로 갱신합니다. 모드만 변경됐다면 패치기 APK를 다시 받을 필요가 없습니다.
 
-### 2.2.1 변경점 (개발 중 · 미배포)
+### 2.2.1 변경점
 
-현재 설치할 수 있는 [정식 패치기 2.2.0](https://github.com/kekwkekw/kopatcher/releases/tag/kopatcher-v2.2.0)에는 아래 변경 사항이 아직 포함되지 않았습니다.
-
-- KoPatcher 전용 아이콘을 적용했습니다.
-- Unity 패치 버전 차이를 확인하고 설치를 마치면 ‘제공 버전과 일치’로 표시됩니다. 기존 모드가 새 원본에 적용된 뒤에는 적용 예정 안내가 사라집니다.
-- 설치 파일을 만든 뒤 배포 정보가 만료되면 먼저 ‘다시 시도’로 목록을 갱신하세요. 연결이 어려우면 ‘이전 승인본으로 설치 계속’을 눌러 준비된 파일을 사용할 수 있습니다.
+- KoPatcher 전용 E5-1 아이콘을 적용했습니다.
+- 설치 완료 판정을 개선했습니다. 배포 정보가 만료됐거나 Unity 패치 버전이 다르면 설치 재개 전에 다시 확인하며, 배포 목록을 확인하는 동안에는 설치를 보류합니다.
+- 패치기 업데이트 설치 직전에 APK 크기와 배포 정보를 다시 확인합니다. Android API 28 이상에서는 `SigningInfo`로 서명 인증서를 조회합니다.
+- 배포 도구가 허용·차단 버전의 중복과 모드별 최소 패치기 버전을 검증합니다.
+- Apache-2.0 라이선스와 서드파티 고지를 APK의 `assets/licenses/`에 자동으로 포함합니다.
 
 ### 2.2.0 변경점
 
@@ -34,8 +41,15 @@ Android의 원본 게임을 읽어 별도 한글판을 기기에서 만드는 �
 
 ## 유지보수
 
+- `catalog.json`의 구형 `versions` 매핑은 기존 설치본 식별용으로 유지합니다. 실제 제공 버전은 [서명된 채널 목록](channels/)이 결정합니다.
 - 앱과 엔진은 이 저장소에서 관리합니다. 패치기, 판본별 모드, 번역 CDN의 버전은 독립적입니다. Android 설치기는 2.0.3과 동일한 앱 ID 및 개발자 서명을 유지합니다. 한글판은 기기별 기존 키를 사용합니다.
 - Android 프로젝트는 JDK 17 이상, SDK 35, 빌드 도구 36, NDK 27.2, CMake 3.22.1 기준입니다. Unity Android 모듈의 NDK 위치는 `local.properties`의 `kopatcher.ndkPath`에 지정합니다. CI에서는 JDK 21과 Gradle 9.8.0을 사용합니다.
 - 새 작업 폴더에서 `python tools/inputs.py <경로>`로 잠금 목록에 맞는 Android 엔진과 로더를 복원하고 `gradle :app:assembleRelease`로 서명 전 APK를 만듭니다. [빌드 안내](engine/patches/README.md)를 참조하세요. 구형 GCMod 번들은 APK에 동봉하지 않습니다.
 - `tools/publish.py`가 DLL에서 MVID를 자동으로 읽습니다. 원본 호환 코드만 바뀌면 `--from-zip`으로 기존 ZIP을 재사용합니다. `python -B tools/verify.py --check-live`로 배포 목록과 이력을 검증할 수 있습니다. GitHub Actions에서도 이 검사와 테스트를 실행합니다.
 - [패치기 자체 업데이트 및 복구](OPERATIONS_D_KO.md) · [모드 배포 운영](RELEASES_KO.md)에서 서명·승격 순서와 복구 제약을 확인하세요.
+
+## 라이선스 및 고지
+
+KoPatcher 코드는 [Apache-2.0](LICENSE)으로 배포합니다. KoPatcher 브랜드, E5-1 아이콘, 오리지널 캐릭터·UI 아트와 공식 서명 키에 대한 권리는 kekwkekw가 별도로 유보합니다. [권리 및 배포 고지](NOTICE)와 [서드파티 목록](THIRD_PARTY_LICENSES/THIRD_PARTY_NOTICES.md)을 참조하세요.
+
+Il2CppInterop에는 [LGPL-3.0-only](THIRD_PARTY_LICENSES/LGPL-3.0.txt)가 적용됩니다. 생성기 수정 사항과 DLL 교체 방법은 [빌드 안내](engine/patches/README.md)에 있습니다.

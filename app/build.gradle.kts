@@ -95,7 +95,17 @@ android {
     }
 }
 
+val syncLicenseAssets by tasks.registering(Copy::class) {
+    from(rootProject.projectDir) {
+        include("LICENSE", "NOTICE", "THIRD_PARTY_LICENSES/*")
+    }
+    into(layout.buildDirectory.dir("generated/kopatcher-licenses/assets/licenses"))
+}
+
+android.sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("generated/kopatcher-licenses/assets"))
+
 tasks.matching { it.name == "preBuild" }.configureEach {
+    dependsOn(syncLicenseAssets)
     doFirst {
         val bundledDir = file("src/main/assets/bundled")
         val forbidden = bundledDir.listFiles { f -> f.name.startsWith("GCMod") }?.toList().orEmpty()
