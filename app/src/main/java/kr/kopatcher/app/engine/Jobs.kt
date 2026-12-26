@@ -8,6 +8,7 @@ import android.system.Os
 import kr.kopatcher.app.model.GameCatalogLoader
 import kr.kopatcher.app.model.GameEntry
 import kr.kopatcher.app.model.GameUiState
+import kr.kopatcher.app.model.Release
 import kr.kopatcher.app.model.ReleaseChannel
 import kr.kopatcher.app.model.digest256
 import java.io.DataInputStream
@@ -26,6 +27,8 @@ data class Job @JvmOverloads constructor(
     val channel:String="stable",val targetUpdated:Long=-1,val apkSize:Long=0L,val apkMtime:Long=0L
 ) {
     fun apk(c:Context)=File(c.filesDir,"output/ko-$id.apk")
+    fun expiredDuringBuild(release:Release, nowSec:Long=System.currentTimeMillis()/1000):Boolean =
+        started/1000 < release.expires && release.isExpired(nowSec)
     fun validFile(c:Context)=runCatching{
         val file=apk(c)
         file.isFile && file.inputStream().digest256()==apkSha

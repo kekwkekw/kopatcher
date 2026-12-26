@@ -103,7 +103,7 @@ data class GameUiState(
         }
     }
     val sourceAdvisory: String? get() =
-        if (blocked == null && entry.release != null && source != null &&
+        if (blocked == null && !current && entry.release != null && source != null &&
             entry.release.isUnverifiedNewerSource(source) && entry.release.unity == source.unity)
             "새 원본(${source.versionName})에 기존 모드를 자동 적용합니다."
         else null
@@ -126,7 +126,8 @@ data class GameUiState(
             else -> "다시 만들기"
         }
     }
-    val current: Boolean get() = blocked==null && overrideWarnings.none { it.kind != OverrideKind.EXPIRED_FEED } &&
+    // Consent to a new build (including recovery) is separate from the installed stamp.
+    val current: Boolean get() = blocked==null &&
         modded != null && source!=null && source.versionCode == modded.versionCode &&
         matchesMod && installed?.sourceUpdated==source.updated && modded.appName == entry.targetAppName
 }

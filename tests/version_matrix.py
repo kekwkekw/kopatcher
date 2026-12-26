@@ -1,4 +1,4 @@
-"""Run isolated decision tests against compiled 2.1.4 release classes using JDK 17+.
+"""Run isolated decision tests against compiled release classes using JDK 17+.
 
 python -B tests/version_matrix.py --classpath "<release classes>;<android.jar>;<kotlin-stdlib.jar>" \
     [--old-classes <previous release classes> --old-code 27|28] [--source-apk <official code 204 APK>]
@@ -234,7 +234,7 @@ def main():
     fixture.extend(gc[k] for k in ("loaderSha", "dllPath", "dllSha", "modSha", "sourceCert", "sourcePackage", "targetPackage", "targetAppName", "artifact"))
     with tempfile.TemporaryDirectory() as sandbox:
         tmp = Path(sandbox)
-        runs = [(30, [])]
+        runs = [(31, [])]
         if args.gc_migration:
             migration_fixtures(tmp, args.gc_migration)
             fixture.append("--gc-migration")
