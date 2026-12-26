@@ -1,0 +1,36 @@
+{
+  "stage": "released",
+  "sourceBase": "821ec3dc585dbc0a7a8fe7fdbe3f27ca4c84b369",
+  "sourceFile": "GCCanvas.dll",
+  "sourceSha256": "119a76b70e33029005433c2606c9eec0d3247666865353f972c8a8690fabbe04",
+  "artifact": "GCCanvas-Android-ko-v1.0.13.zip",
+  "metadata": {
+    "abi": "arm64-v8a",
+    "bytes": 7570450,
+    "channel": "stable",
+    "edition": "girlscreation-r18",
+    "enabled": true,
+    "expires": 1829837442,
+    "files": {
+      "Mods/GCCanvas.dll": "119a76b70e33029005433c2606c9eec0d3247666865353f972c8a8690fabbe04"
+    },
+    "issued": 1798301442,
+    "loaderSha": "e098b943b4f83baf219e9ce330be2aa0bc7c69e019f4968ee362bfb7aaee8506",
+    "minPatcher": 28,
+    "moduleId": "49b91c5c-2b67-4112-91fa-0f15be50c473",
+    "schema": 1,
+    "serial": 5,
+    "sha256": "5f303ebd9445d2e728d47e0f900a149a4321a194fc2ba05c048863a1b27ecff4",
+    "sourceCodes": [
+      144,
+      145
+    ],
+    "summary": "PC와 동일한 한글 2,854자를 지원합니다. 홈 대사 줄바꿈과 글꼴 로딩, 번역 업데이트를 개선하고 한국어 데이터 17판을 포함했습니다.",
+    "unity": "6000.3.8f1",
+    "version": "1.0.13"
+  },
+  "signed": {
+    "payload": "eyJhYmkiOiJhcm02NC12OGEiLCJieXRlcyI6NzU3MDQ1MCwiY2hhbm5lbCI6InN0YWJsZSIsImVkaXRpb24iOiJnaXJsc2NyZWF0aW9uLXIxOCIsImVuYWJsZWQiOnRydWUsImV4cGlyZXMiOjE4Mjk4Mzc0NDIsImZpbGVzIjp7Ik1vZHMvR0NDYW52YXMuZGxsIjoiMTE5YTc2YjcwZTMzMDI5MDA1NDMzYzI2MDZjOWVlYzBkMzI0NzY2Njg2NTM1M2Y5NzJjOGE4NjkwZmFiYmUwNCJ9LCJpc3N1ZWQiOjE3OTgzMDE0NDIsImxvYWRlclNoYSI6ImUwOThiOTQzYjRmODNiYWYyMTllOWNlMzMwYmUyYWEwYmM3YzY5ZTAxOWY0OTY4ZWUzNjJiZmI3YWFlZTg1MDYiLCJtaW5QYXRjaGVyIjoyOCwibW9kdWxlSWQiOiI0OWI5MWM1Yy0yYjY3LTQxMTItOTFmYS0wZjE1YmU1MGM0NzMiLCJzY2hlbWEiOjEsInNlcmlhbCI6NSwic2hhMjU2IjoiNWYzMDNlYmQ5NDQ1ZDJlNzI4ZDQ3ZTBmOTAwYTE0OWE0MzIxYTE5NGZjMmJhMDVjMDQ4ODYzYTFiMjdlY2ZmNCIsInNvdXJjZUNvZGVzIjpbMTQ0LDE0NV0sInN1bW1hcnkiOiJQQ+yZgCDrj5nsnbztlZwg7ZWc6riAIDIsODU07J6Q66W8IOyngOybkO2VqeuLiOuLpC4g7ZmIIOuMgOyCrCDspITrsJTqv4jqs7wg6riA6ry0IOuhnOuUqSwg67KI7JetIOyXheuNsOydtO2KuOulvCDqsJzshKDtlZjqs6Ag7ZWc6rWt7Ja0IOuNsOydtO2EsCAxN+2MkOydhCDtj6ztlajtlojsirXri4jri6QuIiwidW5pdHkiOiI2MDAwLjMuOGYxIiwidmVyc2lvbiI6IjEuMC4xMyJ9",
+    "signature": "X9Srab7HTsb0vv7lFG+fZ52qYt6QvL+1KV6vL8a+ZgadjzIOVFYrRfWX/0q6jni9NsybYOaNQjwbJ6HFXh/qiBXwth2jWLQK910YFP6edVsaNgKOE6doQwRjvpjnsRu5XHv6gXfIWu2T+OjjK43w/YFPaulatxA4PKMFTohU+JmOMT4eHr8S2qX7e2ZkzreAxp238YoSJPW/vo0usBrYCoXo+Rux/QGEaxhZtTmP/1yty7Dzac/P6kFE4etIEYi48HNFhqFgi56g56yYZEf74QmcuELnPYIRMngm0XwEioN8M660NnFkuMzhJH41zZ5qwfnkgrODn6mAzCbs0SMtQFVxhraIJ4n0Fk+0UhHsifX8ng5ZWEC8rbqsMHyvK6g3n3clt21iMvmz/TtHvY6J90UO2k0zjUmJRneVpa1KjA2nocCg31RiNRGAIHZ1/dI/9Ugq87lvvQ7Drs58tRiM1e+IBrxLKBhrp49fLT9SkU19qEzcyey0FVfNs0sg+JmW"
+  }
+}
