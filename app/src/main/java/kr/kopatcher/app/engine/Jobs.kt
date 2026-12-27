@@ -30,6 +30,10 @@ data class Job @JvmOverloads constructor(
     fun apk(c:Context)=File(c.filesDir,"output/ko-$id.apk")
     fun installedBy(current: GameUiState) = state == "READY" && game == current.entry.id &&
         current.signature == Signature.MATCH && current.installed?.job == id
+    // A release or source change can prevent installation without preventing cleanup.
+    fun canDiscard(current: GameUiState) = state == "READY" && game == current.entry.id &&
+        current.installed?.job != id
+
     fun expiredDuringBuild(release:Release, nowSec:Long=System.currentTimeMillis()/1000):Boolean =
         started/1000 < release.expires && release.isExpired(nowSec)
     fun validFile(c:Context)=runCatching{
@@ -114,7 +118,7 @@ data class Job @JvmOverloads constructor(
         // discard may retire this exact output, never a newer job for the game.
         @Synchronized fun discardPending(c: Context, expected: Job, current: GameUiState) =
             withStatus(c) { active ->
-                check(!active && expected.eligible(current) && read(c, expected.game) == expected)
+                check(!active && expected.canDiscard(current) && read(c, expected.game) == expected)
                 val file = expected.apk(c)
                 check(!Files.isSymbolicLink(file.parentFile!!.toPath()))
                 if (!Files.notExists(file.toPath(), LinkOption.NOFOLLOW_LINKS)) {
@@ -147,7 +151,13 @@ data class Job @JvmOverloads constructor(
         private val outputName = Regex("ko-(${uuid.pattern})\\.apk")
         private val jobName = Regex("job-([a-z0-9-]+)\\.json")
         private val packageName = Regex("([0-9a-f]{64})\\.zip")
-        private val unityName = Regex("[1-9][0-9]*\\.[0-9]+\\.[0-9]+.*")
+        // LemonLoader caches 2021.3.43f1 as 2021.3.43. Only prune its known files.
+        private const val UNITY_VERSION = """[1-9][0-9]*\.[0-9]+\.[0-9]+"""
+        private val unityName = Regex("($UNITY_VERSION)(?:[abfp][0-9]+)?")
+        private val unityArchive = Regex(
+            """Managed-($UNITY_VERSION)-(?:MelonLoader\.UnityDependencies|BepInEx\.UnityData)\.zip"""
+        )
+        private fun unityKey(name: String) = unityName.matchEntire(name)?.groupValues?.get(1)
         private fun stamp(file:File):JSONObject?=runCatching{
             ZipFile(file).use { zip->
                 val info=zip.getEntry("assets/kopatcher/build.json") ?: return@use null
@@ -283,9 +293,16 @@ data class Job @JvmOverloads constructor(
                     }
                 }
                 val unity = File(cache, "unity-libs")
-                if (keepUnityVersions.isNotEmpty() && unity.isPlainDirectory()) {
-                    for (folder in unity.listFiles().orEmpty()) {
-                        if (unityName.matches(folder.name) && folder.name !in keepUnityVersions) deleteTreeSafe(folder)
+                val keepVersions = keepUnityVersions.mapNotNullTo(mutableSetOf(), ::unityKey)
+                if (keepVersions.isNotEmpty() && unity.isPlainDirectory()) {
+                    for (item in unity.listFiles().orEmpty()) {
+                        val version = unityKey(item.name)
+                        if (version != null) {
+                            if (version !in keepVersions) deleteTreeSafe(item)
+                            continue
+                        }
+                        val archive = unityArchive.matchEntire(item.name) ?: continue
+                        if (archive.groupValues[1] !in keepVersions && item.isPlainFile()) item.delete()
                     }
                 }
             }

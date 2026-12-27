@@ -1,10 +1,38 @@
 package kr.kopatcher.app.engine
 
+import java.io.File
+import java.io.IOException
+import java.io.RandomAccessFile
+
 /** Keep diagnostics out of user-facing messages. Engine details may include private paths. */
 internal object JobDiagnostics {
+    // Only optional diagnostics belong here. Job journals and patch outputs must fail loudly.
+    fun write(file: File, text: String, replace: Boolean = false) {
+        try {
+            if (replace) file.writeText(text) else file.appendText(text)
+        } catch (_: IOException) {
+        } catch (_: SecurityException) {
+        }
+    }
+
+    fun tail(file: File): String? = try {
+        RandomAccessFile(file, "r").use { input ->
+            val length = input.length()
+            val bytes = ByteArray(minOf(length, 128L * 1024).toInt())
+            input.seek(length - bytes.size)
+            input.readFully(bytes)
+            (if (length > bytes.size) "[...]\n" else "") + bytes.decodeToString()
+        }
+    } catch (_: IOException) {
+        null
+    } catch (_: SecurityException) {
+        null
+    }
+
     @JvmOverloads
-    fun requireSpace(available: Long, source: Long, prevOutputBytes: Long = 0L, runtimeReady: Boolean = true) {
-        val extra = 384L * 1024 * 1024 + prevOutputBytes.coerceAtLeast(0L) + (if (runtimeReady) 0L else 40L * 1024 * 1024)
+    fun requireSpace(available: Long, source: Long, runtimeReady: Boolean = true) {
+        // usableSpace already excludes any previous APK retained for recovery.
+        val extra = 384L * 1024 * 1024 + (if (runtimeReady) 0L else 40L * 1024 * 1024)
         check(source in 1..(Long.MAX_VALUE - extra) / 2 && available > source * 2 + extra) {
             "저장 공간을 확보한 뒤 다시 시도해 주세요."
         }

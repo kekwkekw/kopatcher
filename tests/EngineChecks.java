@@ -19,19 +19,19 @@ class EngineChecks {
         n++;
     }
 
-    static void lowSpace(long free,long size,long previous,boolean runtimeReady) {
+    static void lowSpace(long free,long size,boolean runtimeReady) {
         try {
-            engine.requireSpace(free,size,previous,runtimeReady);
+            engine.requireSpace(free,size,runtimeReady);
             throw new AssertionError("storage guard allowed "+free+" for "+size);
         }catch(IllegalStateException expected){
             expect(null,expected.toString(),"공간");
         }
     }
 
-    static void boundary(long size,long previous,boolean ready,long threshold) {
-        lowSpace(threshold-1,size,previous,ready);
-        lowSpace(threshold,size,previous,ready);
-        engine.requireSpace(threshold+1,size,previous,ready);
+    static void boundary(long size,boolean ready,long threshold) {
+        lowSpace(threshold-1,size,ready);
+        lowSpace(threshold,size,ready);
+        engine.requireSpace(threshold+1,size,ready);
         n++;
     }
 
@@ -72,17 +72,26 @@ class EngineChecks {
     }
 
     public static void main(String[] args) throws IOException {
-        long stock=378810130L, previous=412345678L, mb=1024L*1024L;
+        long stock=378810130L, mb=1024L*1024L;
         long threshold=2*stock+384*mb;
-        boundary(stock,0,true,threshold);
-        boundary(stock,-1,true,threshold);
-        boundary(stock,previous,true,threshold+previous);
-        boundary(stock,0,false,threshold+40*mb);
-        boundary(stock,previous,false,threshold+previous+40*mb);
-        lowSpace(Long.MAX_VALUE,0,0,true);
-        lowSpace(Long.MAX_VALUE,Long.MAX_VALUE,0,true);
-        lowSpace(Long.MAX_VALUE,(Long.MAX_VALUE-384*mb)/2+1,0,true);
-        lowSpace(Long.MAX_VALUE,stock,Long.MAX_VALUE,false);
+        boundary(stock,true,threshold);
+        boundary(stock,false,threshold+40*mb);
+        lowSpace(Long.MAX_VALUE,0,true);
+        lowSpace(Long.MAX_VALUE,Long.MAX_VALUE,true);
+        lowSpace(Long.MAX_VALUE,(Long.MAX_VALUE-384*mb)/2+1,true);
+        engine.requireSpace(1280*mb,360*mb,true);
+        Path log=Files.createTempFile("diagnostic",".txt");
+        try {
+            engine.write(log.toFile(), "x".repeat(256*1024)+"END", true);
+            String tail=engine.tail(log.toFile());
+            if(!tail.endsWith("END") || tail.length() > 128*1024+10)throw new AssertionError("log cap");
+            engine.write(log.getParent().toFile(), "unwritable", true);
+            engine.write(log.getParent().toFile(), "unwritable", false);
+            if(engine.tail(log.resolve("missing").toFile())!=null)throw new AssertionError("missing log");
+            n+=3;
+        } finally {
+            Files.deleteIfExists(log);
+        }
         engine.requireSpace(threshold+1,stock);
         n++;
         memory(4096,900,768);

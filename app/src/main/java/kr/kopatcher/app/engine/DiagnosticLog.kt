@@ -57,7 +57,7 @@ internal object DiagnosticLog {
     fun writeExportFile(ctx: Context, games: List<GameUiState>): File? {
         val src = File(ctx.filesDir, "last_patch.log")
         if (!src.isFile || src.length() <= 0L) return null
-        val raw = runCatching { src.readText(Charsets.UTF_8) }.getOrNull() ?: return null
+        val raw = JobDiagnostics.tail(src) ?: return null
         val content = buildExport(ctx, games, raw)
         val dir = File(ctx.filesDir, "diag").apply { mkdirs() }
         val dst = File(dir, "kopatcher-diagnostic.txt")

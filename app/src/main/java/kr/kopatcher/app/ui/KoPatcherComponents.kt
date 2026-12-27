@@ -305,6 +305,7 @@ fun CleanGameCard(
     onToggleChannel: () -> Unit,
     onRepairRecord: (() -> Unit)? = null,
     onDiscardPending: ((Job) -> Unit)? = null,
+    launchEnabled: Boolean = gameCanChange,
 ) {
     val ko = LocalKoColors.current
     val g = card.game
@@ -574,7 +575,7 @@ fun CleanGameCard(
                 if (showLaunch) {
                     TonalActionButton(
                         label = "한글판 실행",
-                        enabled = gameCanChange,
+                        enabled = launchEnabled,
                         onClick = onLaunch,
                     )
                 }
@@ -634,8 +635,13 @@ fun CleanGameCard(
                     )
                 }
 
-                if (candidate != null && onDiscardPending != null) {
-                    var confirmDiscard by remember(candidate) { mutableStateOf(false) }
+                val pending = card.discardable
+                if (pending != null && onDiscardPending != null) {
+                    if (candidate == null && !feed.checking) {
+                        Text("이전 설치 대기가 남아 있습니다. 현재 구성에서는 설치를 이어갈 수 없습니다.",
+                            color = ko.onSurfaceVariant, fontSize = 12.5.sp, lineHeight = 17.sp)
+                    }
+                    var confirmDiscard by remember(pending) { mutableStateOf(false) }
                     TextButton(
                         enabled = gameCanChange && !feed.checking,
                         onClick = { confirmDiscard = true },
@@ -651,7 +657,7 @@ fun CleanGameCard(
                         confirmButton = {
                             TextButton(enabled = gameCanChange && !feed.checking, onClick = {
                                 confirmDiscard = false
-                                onDiscardPending(candidate)
+                                onDiscardPending(pending)
                             }) { Text("대기 파일 삭제") }
                         },
                         dismissButton = {
@@ -886,6 +892,7 @@ fun SettingsBottomSheet(
     onSelectTheme: (ThemePreference) -> Unit,
     onSelectHeaderMode: (HeaderMode) -> Unit,
     onRefreshAll: () -> Unit,
+    onNotificationSettings: () -> Unit,
     onShareDiagLog: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -978,6 +985,14 @@ fun SettingsBottomSheet(
                         onDismiss()
                     },
                 )
+            }
+
+            OutlinedButton(
+                onClick = onNotificationSettings,
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text("패치 진행·완료 알림 설정", fontSize = 13.5.sp, fontWeight = FontWeight.Medium)
             }
 
             if (hasDiagLog) {

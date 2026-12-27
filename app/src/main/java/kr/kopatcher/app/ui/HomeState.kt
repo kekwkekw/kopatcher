@@ -37,6 +37,7 @@ data class GameCardState(
     val active = game.source != null || game.modded != null
     val ready = !jobsUnavailable && gameError == null && game.blocked == null && entry.release?.channel == channel
     val candidate = record?.takeIf { ready && it.channel == channel && it.eligible(game) }
+    val discardable = record?.takeIf { !jobsUnavailable && gameError == null && it.canDiscard(game) }
     val canContinue = candidate != null && valid == true
     val installed = record != null && game.installed?.job == record.id
     val running = record?.state == "RUNNING"

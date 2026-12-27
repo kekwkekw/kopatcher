@@ -328,7 +328,13 @@ class VersionMatrix {
                     expect("D05 active worker protected",Files.exists(out) && Files.exists(record));
                 }
             }
-            Job.Companion.discardPending(ctx,ready,g);
+            var applied = new BuildStamp(e.getDllSha(),b.getVersion(),PREV,b.getSha(),loader,100L,b.getModuleId());
+            try { Job.Companion.discardPending(ctx,ready,standard(b,applied)); throw new AssertionError("installed discard"); }
+            catch (IllegalStateException expected) {
+                expect("D05 installed record protected",Files.exists(out) && Files.exists(record));
+            }
+            var missing = new GameUiState(e,null,null,null,null);
+            Job.Companion.discardPending(ctx,ready,missing);
             expect("D05 discard only selected output",Files.notExists(out) && Files.notExists(record) && file.exists());
         }
         expect("D04 source replaced",!ready.eligible(state(b,stock(204,101),target(204,110),stamp(a,100))));

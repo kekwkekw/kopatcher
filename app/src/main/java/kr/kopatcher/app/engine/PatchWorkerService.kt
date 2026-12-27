@@ -113,7 +113,7 @@ class PatchWorkerService : Service() {
                     return state
                 }
                 val game=inspect(entry)
-                logOut.writeText("Job ${job.id} · $gameId\n")
+                JobDiagnostics.write(logOut, "Job ${job.id} · $gameId\n", replace = true)
                 val source=checkNotNull(game.source)
                 val sourcePackage=entry.sourcePackage
                 val sourceApkPath=source.sourceApkPath
@@ -123,9 +123,7 @@ class PatchWorkerService : Service() {
                 job.discardWork(this)
                 check(jobDir.mkdirs())
                 signedApk.parentFile!!.mkdirs()
-                // Keep the prior output until the replacement has passed verification.
-                val prevOutputBytes = previous?.takeIf { it.state == "READY" }?.apk(this)?.takeIf { it.isFile }?.length() ?: 0L
-                JobDiagnostics.requireSpace(baseFilesDir.usableSpace, File(sourceApkPath).length(), prevOutputBytes, isManagedRuntimeReady())
+                JobDiagnostics.requireSpace(baseFilesDir.usableSpace, File(sourceApkPath).length(), isManagedRuntimeReady())
                 val managedDir=prepareManagedRuntime()
                 val cacheDir=File(baseFilesDir,"cache").apply{mkdirs()}
                 val unityCacheDir=File(cacheDir,"unity-libs").apply{mkdirs()}
@@ -181,6 +179,7 @@ class PatchWorkerService : Service() {
                                 }){
                                     // The managed call has no body cancellation token. Only terminate
                                     // this isolated worker, never the UI or an unrelated process.
+                                    notifications.post(PatchNotice.failed(gameName, UnityDownloadWatch.MESSAGE), job)
                                     stopForeground(STOP_FOREGROUND_REMOVE)
                                     stopSelf()
                                     Process.killProcess(Process.myPid())
@@ -209,20 +208,11 @@ class PatchWorkerService : Service() {
                 )
                 finishWatching()
 
-                // Save engine log for diagnostics
-                val engineLog = File(jobDir, "engine.log")
-                val nativeLog = File(jobDir, "native.log")
-                val combined = buildString {
-                    if (nativeLog.isFile) {
-                        appendLine("=== NATIVE ===")
-                        appendLine(nativeLog.readText())
-                    }
-                    if (engineLog.isFile) {
-                        appendLine("=== ENGINE ===")
-                        appendLine(engineLog.readText())
+                for (name in listOf("native", "engine")) {
+                    JobDiagnostics.tail(File(jobDir, "$name.log"))?.let { text ->
+                        JobDiagnostics.write(logOut, "=== ${name.uppercase()} ===\n$text\n")
                     }
                 }
-                logOut.appendText(combined)
 
                 val resultFile = File(jobDir, "result.json")
                 if (exitCode != 0 || !unsignedApk.isFile) {
@@ -246,7 +236,7 @@ class PatchWorkerService : Service() {
                     sourcePackage = sourcePackage.ifBlank { null },
                 )
                 if (finalizerNotes.isNotEmpty()) {
-                    logOut.appendText("\n=== FINALIZER ===\n${finalizerNotes.joinToString("\n")}\n")
+                    JobDiagnostics.write(logOut, "\n=== FINALIZER ===\n${finalizerNotes.joinToString("\n")}\n")
                 }
 
                 // Verify the produced file against the inputs we used, then refresh the
@@ -265,7 +255,7 @@ class PatchWorkerService : Service() {
                 notifications.post(PatchNotice.ready(gameName), job)
         } catch(t:Throwable) {
             finishWatching()
-            runCatching { logOut.appendText(t.stackTraceToString()) }
+            runCatching { JobDiagnostics.write(logOut, t.stackTraceToString()) }
             val stage=runCatching{File(jobDir,"stage.txt").readText().trim()}.getOrNull()
             val message=JobDiagnostics.message(stage,t.toString())
             val terminal = job.finishFailure(this,previous,message){
@@ -336,7 +326,7 @@ class PatchWorkerService : Service() {
         val totalMb = (memInfo.totalMem / (1024L * 1024L)).toInt()
         val availMb = (memInfo.availMem / (1024L * 1024L)).toInt()
         val memLimitMb = JobDiagnostics.computeMemoryLimitMb(totalMb, availMb)
-        logOut.appendText("Memory: total=${totalMb}MB avail=${availMb}MB limit=${memLimitMb}MB\n")
+        JobDiagnostics.write(logOut, "Memory: total=${totalMb}MB avail=${availMb}MB limit=${memLimitMb}MB\n")
         return memLimitMb
     }
 }

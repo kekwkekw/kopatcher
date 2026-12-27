@@ -89,7 +89,11 @@ class ReclaimChecks {
         Path currentLoader=write(root,"cache/loader-"+LOADER+".zip","keep");
         Path oldLoader=write(root,"cache/loader-"+OLD+".zip","old");
         Path loaderPart=write(root,"cache/loader.zip.part","partial");
-        Path currentUnity=write(root,"cache/unity-libs/"+UNITY+"/Managed/Unity.dll","keep");
+        Path currentUnity=write(root,"cache/unity-libs/2021.3.43/Managed/Unity.dll","keep");
+        Path currentZipUnity=write(root,"cache/unity-libs/Managed-2021.3.43-BepInEx.UnityData.zip","keep");
+        Path oldZipUnity=write(root,"cache/unity-libs/Managed-2020.3.1-MelonLoader.UnityDependencies.zip","old");
+        Path unknownZip=write(root,"cache/unity-libs/Managed-2020.3.1-Custom.zip","keep");
+        Path unknownFolder=write(root,"cache/unity-libs/2020.3.1-personal/file","keep");
         Path oldUnity=root.resolve("cache/unity-libs/2020.3.1f1");
         write(oldUnity,"Managed/Unity.dll","old");
 
@@ -98,10 +102,10 @@ class ReclaimChecks {
         check(retired.equals(Set.of(RETIRED)),"retired IDs "+retired);
         for(Path deleted:List.of(retiredJob,retiredApk,retiredFeed,root.resolve("work/"+RETIRED),
                 root.resolve("work/"+LILY),root.resolve("work/"+GIRLS),apk(root,girls.getId()),
-                older,orphan,part,tmp,oldZip,zipPart,oldLoader,loaderPart,oldUnity))
+                older,orphan,part,tmp,oldZip,zipPart,oldLoader,loaderPart,oldUnity,oldZipUnity))
             check(Files.notExists(deleted),"expected cleanup of "+deleted);
         for(Path kept:List.of(root.resolve("job-"+GIRLS+".json"),root.resolve("job-"+LILY+".json"),
-                apk(root,lily.getId()),foreign,currentZip,currentLoader,currentUnity))
+                apk(root,lily.getId()),foreign,currentZip,currentLoader,currentUnity,currentZipUnity,unknownZip,unknownFolder))
             check(Files.isRegularFile(kept),"expected to keep "+kept);
 
         Path corrupt=write(root,"job-"+LILY+".json","{");

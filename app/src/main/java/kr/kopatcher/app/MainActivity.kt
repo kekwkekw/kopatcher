@@ -52,7 +52,8 @@ class MainActivity : ComponentActivity() {
     private var jobError by mutableStateOf<String?>(null)
     private var gameErrors by mutableStateOf(emptyMap<String, String>())
     private var launchWarning by mutableStateOf<GameUiState?>(null)
-    private val canChange get() = !busy && jobError == null
+    private val canChange get() = !busy && jobError == null &&
+        feeds.patcherDownload !is PatcherDownloadState.Running
     private var note by mutableStateOf("")
     private var progress by mutableStateOf("")
     private var legacy by mutableStateOf(false)
@@ -218,7 +219,10 @@ class MainActivity : ComponentActivity() {
                             canChange = canChange,
                             busy = busy,
                             installAllowed = installAllowed,
-                            onRetryFeed = { feeds.refresh(this@MainActivity, null, FeedKey.APP, true, "retry") },
+                            onRetryFeed = {
+                                note = ""
+                                feeds.refresh(this@MainActivity, null, FeedKey.APP, true, "retry")
+                            },
                             onUpgrade = { upgrade(it) },
                             onOpenApk = { dl, feed, pub -> openPatcherApk(dl, feed, pub) },
                             onAutoOpenHandled = { dl, feed, pub ->
@@ -243,7 +247,7 @@ class MainActivity : ComponentActivity() {
                         if (progress.isNotEmpty()) {
                             ProgressBanner(progress)
                         } else if (note.isNotEmpty()) {
-                            NoticeBanner(text = note, isError = true)
+                            NoticeBanner(text = note, isError = true, actionLabel = "닫기", onAction = { note = "" })
                         }
 
                         // Section header row
@@ -325,6 +329,11 @@ class MainActivity : ComponentActivity() {
                                 headerMode = next
                                 UiPrefs.saveHeaderMode(this@MainActivity, next)
                             },
+                            onNotificationSettings = {
+                                val settings = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                                    .putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+                                launchIntent(settings)
+                            },
                             onRefreshAll = {
                                 note = ""
                                 refreshInstalled(true, "manual")
@@ -372,6 +381,7 @@ class MainActivity : ComponentActivity() {
             card = card,
             receipt = receipts[e.id],
             gameCanChange = canChange && card.gameError == null,
+            launchEnabled = !busy && jobError == null && card.gameError == null,
             installAllowed = installAllowed,
             onLaunch = {
                 if (g.signature == Signature.MATCH) {
@@ -380,13 +390,18 @@ class MainActivity : ComponentActivity() {
                     launchWarning = g
                 }
             },
-            onRetryFeed = { feeds.refresh(this@MainActivity, base.entry, key, true, "retry") },
+            onRetryFeed = {
+                note = ""
+                feeds.refresh(this@MainActivity, base.entry, key, true, "retry")
+            },
             onContinueInstall = { requestAction(Action(PatchRequest(g), install = it)) },
             onStartAction = { requestAction(Action(PatchRequest(g))) },
             onDiscardPending = ::discardPending,
             onRecovery = { requestAction(Action(PatchRequest(g), rebuild = true)) },
             onRepairRecord = if (canChange) ({ repairGame = e.id }) else null,
             onToggleChannel = {
+                if (!canChange) return@CleanGameCard
+                note = ""
                 val next = if (channel == "stable") "beta" else "stable"
                 getSharedPreferences("channels", 0).edit().putString(e.id, next).apply()
                 channels[e.id] = next

@@ -54,6 +54,19 @@ public final class HomeStateChecks {
                 == GameStatus.BLOCKED, "unknown signing key");
         Job ready = job("READY", "Ready", "stable", "설치 준비 완료");
         GameCardState install = card(game, good, ready, true);
+        var missing = card(new GameUiState(entry,null,null,null,null), new FeedState(), ready, null);
+        expect(!missing.getActive() && missing.getDiscardable() == ready && missing.getCandidate() == null,
+            "removed source and game allow cleanup only");
+        var updatedSource = new InstalledPkgInfo("game","1.1",2,"",false,2,Set.of("cert"),"Game","2021.3.43f1");
+        var stale = card(new GameUiState(entry,updatedSource,pkg,"cert",stamp),good,ready,true);
+        expect(stale.getDiscardable() == ready && !stale.getCanContinue(), "source changed after cancel");
+        expect(card(game,good,job("READY","Ready","beta",""),true).getDiscardable()!=null,
+            "other channel can discard");
+        expect(card(game,good,job("RUNNING","Download","stable",""),null).getDiscardable()==null,
+            "active record cannot be discarded");
+        var applied = new BuildStamp("dll","1.0.13","new","mod","loader",1L);
+        expect(card(new GameUiState(entry,pkg,pkg,"cert",applied),good,ready,true).getDiscardable()==null,
+            "installed record cannot be discarded");
         expect(banner(true, install).getPose() == MascotPose.INSTALL, "ready is not done");
         expect(banner(false, install).getPose() == MascotPose.ERROR, "permission required");
         expect(card(game, good, ready, null).getStatus() == GameStatus.CHECKING, "checking APK");
