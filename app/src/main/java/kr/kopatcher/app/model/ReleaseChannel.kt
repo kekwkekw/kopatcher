@@ -54,7 +54,7 @@ data class Release @JvmOverloads constructor(val serial:Long, val version:String
 }
 
 object ReleaseChannel {
-    private const val repo="kekwkekw/kopatcher"
+    private const val channelRepo="kekwkekw/kopatcher"
     private val hex=Regex("[0-9a-f]{64}")
     internal val versionFormat=Regex("(?:0|[1-9][0-9]{0,5})(?:[.](?:0|[1-9][0-9]{0,5})){2}")
     private val unityFormat=Regex("^([1-9][0-9]*\\.[0-9]+)\\..*")
@@ -145,6 +145,8 @@ object ReleaseChannel {
         }
     }
 
+    private class AssetNotFound : IOException("HTTP 404")
+
     internal fun downloadResumable(address:String,max:Long,dest:File,checkActive:()->Unit={},
         onProgress:(Long,Long)->Unit={ _,_ -> }) {
         for(attempt in 0 until 3) {
@@ -168,6 +170,7 @@ object ReleaseChannel {
                         if(attempt==2)throw IOException(if(code==416)"HTTP 416" else "Invalid Content-Range")
                         return@request false
                     }
+                    if(code==404)throw AssetNotFound()
                     if(code!=200 && !append)throw IOException("HTTP $code")
                     val offset=if(append)existing else 0L
                     val length=c.contentLengthLong
@@ -310,7 +313,7 @@ object ReleaseChannel {
                 writing=false
             }
             val savedEtag=if(old!=null && !old.isExpired())prefs.getString(f.name+".etag",null) else null
-            val address=metadataUrl("https://raw.githubusercontent.com/$repo/main/channels/$channel/${e.id}.json",force)
+            val address=metadataUrl("https://raw.githubusercontent.com/$channelRepo/main/channels/$channel/${e.id}.json",force)
             val resp=getMetadata(address,65536,savedEtag)
             if(resp.notModified){
                 require(old!=null && !old.isExpired())
@@ -378,6 +381,23 @@ object ReleaseChannel {
             require(seen==r.files.keys)
         }
     }
+    internal fun downloadMod(e:GameEntry,temp:File) {
+        val r=checkNotNull(e.release)
+        val path="/releases/download/"+e.artifact+"-v"+r.version+"/"+r.filename(e)
+        fun download(repo:String)=downloadResumable("https://github.com/$repo$path",r.bytes,temp)
+
+        // Pre-migration tags live only on KoPatcher. Later tags have a byte-identical
+        // compatibility copy for 2.2.1. Only a real HTTP 404 may select that copy.
+        val origin=e.modOrigin
+        if(origin==null || higher(origin.fromVersion,r.version)) {
+            download(channelRepo)
+        } else {
+            try { download(origin.repo) }
+            catch(missing:AssetNotFound) { download(channelRepo) }
+        }
+        checkArchive(temp,r)
+    }
+
     fun fetch(ctx:Context,e:GameEntry):File {
         val r=checkNotNull(e.release)
         val cache=File(ctx.filesDir,"packages").apply{mkdirs()}
@@ -386,9 +406,7 @@ object ReleaseChannel {
         check(cache.usableSpace>r.bytes+1024*1024){"모드 저장 공간이 부족합니다."}
         val temp=File(dst.path+".part")
         try {
-            val url="https://github.com/"+repo+"/releases/download/"+e.artifact+"-v"+r.version+"/"+r.filename(e)
-            downloadResumable(url,r.bytes,temp)
-            checkArchive(temp,r)
+            downloadMod(e,temp)
             android.system.Os.rename(temp.path,dst.path)
             return dst
         } catch(ex:Exception){

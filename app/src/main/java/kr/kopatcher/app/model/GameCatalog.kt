@@ -9,6 +9,14 @@ import kr.kopatcher.app.engine.UnityVersionReader
 import java.io.File
 import org.json.JSONObject
 
+// Trusted APK catalog only. Signed feeds select a version, never a host or path.
+data class ModOrigin(val repo: String, val fromVersion: String) {
+    init {
+        require(Regex("[A-Za-z0-9_-]+/[A-Za-z0-9_-][A-Za-z0-9._-]*").matches(repo))
+        require(ReleaseChannel.versionFormat.matches(fromVersion))
+    }
+}
+
 data class GameEntry @JvmOverloads constructor(
     val id: String,
     val name: String,
@@ -26,6 +34,7 @@ data class GameEntry @JvmOverloads constructor(
     val artifact:String, val allowed:Set<String>, val sourceCert:String,
     val release:Release?=null, val unavailable:String?=null,
     val minPatcher: Int = 24,
+    val modOrigin: ModOrigin? = null,
 ) {
     val version get()=release?.version ?: versions.getValue(dllSha)
     val identity get()=listOf(id,version,modSha,loaderSha,dllSha,targetPackage,targetAppName,release?.moduleId,"production-v2").joinToString("|")
@@ -190,6 +199,9 @@ object GameCatalogLoader {
                         sourceCert = obj.getString("sourceCert"),
                         modAsset = obj.optString("modAsset", ""),
                         artifact = obj.getString("artifact"),
+                        modOrigin = obj.optJSONObject("modOrigin")?.let {
+                            ModOrigin(it.getString("repo"), it.getString("fromVersion"))
+                        },
                         allowed = obj.getJSONArray("allowedFiles").let { f->(0 until f.length()).map { f.getString(it) }.toSet() },
                         removeOtherAbis = obj.optBoolean("removeOtherAbis", true),
                         vpnHint = obj.optString("vpnHint", ""),

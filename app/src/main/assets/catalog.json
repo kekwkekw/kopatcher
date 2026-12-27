@@ -23,6 +23,7 @@
       "loaderSha": "e098b943b4f83baf219e9ce330be2aa0bc7c69e019f4968ee362bfb7aaee8506",
       "sourceCert": "8cc04e6f6a502c097834d231ebd85b6b19a87f789f832bed427c2bb28cbdac75",
       "artifact": "GCCanvas-Android-ko",
+      "modOrigin": {"repo": "kekwkekw/gctrans", "fromVersion": "1.0.13"},
       "allowedFiles": [
         "Mods/GCCanvas.dll"
       ]
@@ -55,6 +56,7 @@
       "loaderSha": "e098b943b4f83baf219e9ce330be2aa0bc7c69e019f4968ee362bfb7aaee8506",
       "sourceCert": "7cf7b6ad4b92f4f7c8001bc2fa8a2796638e1771d40b988d47420c803fb4cd01",
       "artifact": "LilyMod-Android-ko",
+      "modOrigin": {"repo": "kekwkekw/lilyange-ko", "fromVersion": "0.7.5"},
       "allowedFiles": [
         "Mods/LilyMod.dll",
         "UserData/LilyMod/cache/fonts/NotoSansKR-Regular.ttf",

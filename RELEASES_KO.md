@@ -4,34 +4,55 @@
 
 기존 패치기 APK 서명 키, 기기에서 만든 한글판 서명 키, 원격 배포 목록 서명 키를 독립적으로 관리합니다. 이 저장소에는 목록 검증용 공개키만 둡니다. 서명 PC의 Windows 사용자 보호 저장소와 원래 APK 서명 환경을 유지하세요. 공개키를 교체할 때는 기존 APK의 신뢰 관계와 전환 경로를 먼저 마련해야 합니다.
 
-## GitHub Latest와 모드 ZIP
+## 모드 ZIP의 위치와 GitHub Latest
 
-이 저장소의 [최신 릴리스](https://github.com/kekwkekw/kopatcher/releases/latest)는 README의 패치기 설치 링크입니다. **정식 패치기 APK만 Latest로 지정합니다.** 게임별 모드, 시험판 등 다른 자산을 올릴 때는 자동 지정을 사용하지 않습니다.
+패치기 자체 APK와 `channels/patcher/stable.json`, 게임별 `channels/{stable,beta}/<판본>.json`과 이력은 KoPatcher에서 관리합니다. [패치기 Latest](https://github.com/kekwkekw/kopatcher/releases/latest)는 정식 APK 전용입니다. 게임의 번역 CDN은 독립적으로 갱신합니다.
 
-- 게시 전에 현재 패치기 안정 목록과 Latest의 태그·APK 파일명·크기·SHA-256을 대조합니다. 정식 패치기 출시 때만 새 APK 릴리스에 `--latest`를 명시합니다.
-- 모든 게임의 Android 모드 ZIP은 `gh release create <태그> <ZIP> --repo kekwkekw/kopatcher --latest=false`로 게시합니다. 웹에서는 최신 릴리스 지정 옵션을 해제하고 API에서는 `make_latest`를 문자열 `"false"`로 보냅니다. 초안을 공개할 때도 같은 원칙을 적용합니다.
-- 모드 게시 직후와 채널 반영 후에 아래 두 조회를 실행합니다. 첫 결과는 **현재 정식 패치기 태그와 APK**여야 합니다. 두 번째 결과는 방금 올린 모드 ZIP이어야 합니다. 파일 상태가 uploaded인지 확인하고 크기와 SHA-256을 발행 기록과 대조합니다.
+**이행 상태** · 공개 패치기 2.2.1까지는 모든 설치용 ZIP을 KoPatcher에서만 찾습니다. 아래는 B안 적용판의 규칙입니다. 코드 병합만으로 공개 자산이나 목록이 이동하지 않습니다.
+
+| 판본 | 게임 저장소 | 적용 시작 버전 | 태그 |
+|---|---|---|---|
+| `lilyange-r18` | `kekwkekw/lilyange-ko` | 0.7.5 | `LilyMod-Android-ko-v<버전>` |
+| `girlscreation-r18` | `kekwkekw/gctrans` | 1.0.13 | `GCCanvas-Android-ko-v<버전>` |
+
+- [내장 카탈로그](app/src/main/assets/catalog.json)의 `artifact`, `modOrigin.repo`, `modOrigin.fromVersion`으로 경로를 정합니다. 새 게임도 해당 판본에 이 값을 넣습니다. 목록에 URL을 넣지 않습니다. 시작 버전 미만이나 매핑이 없는 기존 판본은 KoPatcher만 사용합니다.
+- 파일명은 `<태그>.zip`입니다. 설치·갱신·복구 모두 서명된 해시 기준 캐시를 먼저 검사합니다. 적용 버전부터 게임 저장소가 HTTP 404를 돌려준 경우에만 KoPatcher의 같은 태그·파일명으로 다시 요청합니다. 403, 시간 초과, 경로 위반, 파일 손상, 서명·해시 오류는 대체 조건이 아닙니다. 다른 버전이나 다른 채널로 넘어가지 않습니다.
+- 2.2.1 지원 중에는 **새 버전도 반드시 두 곳에 같은 파일을 게시**합니다. 안정판과 시험판 모두 적용합니다. 같은 태그를 공유하면 바이트도 같아야 합니다. 예전 태그 및 자산은 보존합니다. 병행 게시 종료는 구형 앱의 복구와 최소 지원 버전을 별도로 결정한 뒤 진행합니다.
+
+### 공개 승인 후 최초 전환
+
+1. 현재 공개 ZIP과 서명 목록을 `tools/mod_plan.py`에 넘겨 목적지 두 곳을 확인합니다. 이 명령은 서명과 파일을 확인하고 URL만 출력합니다.
+2. LilyMod 0.7.5는 [기존 소스 릴리스](https://github.com/kekwkekw/lilyange-ko/releases/tag/LilyMod-Android-ko-v0.7.5)에 설치 ZIP을 **추가**합니다. 기존 소스 ZIP은 보존합니다. GCCanvas 1.0.13은 [기록한 소스 커밋](history/released/girlscreation-r18/stable/5.json)에서 Android 전용 태그를 만들고 `--latest=false`로 게시합니다. `gccanvas-v*` PC 태그, PC Latest와 데이터 포인터는 유지합니다.
+3. 양쪽의 각 설치 ZIP을 공개 URL로 받아 동일한 서명 목록과 대조합니다. 기존 파일이 있으면 일치 여부만 확인합니다. 다르면 중단하고 태그를 이동하거나 파일을 덮어쓰지 않습니다. 이때 버전·해시·호환 범위가 같으므로 채널 재서명이나 순번 증가는 필요 없습니다.
+4. 실제 첫 경로에서 받는 것을 확인한 뒤 [패치기 자체 배포 절차](OPERATIONS_D_KO.md)에 따라 **새 버전·새 코드**로 APK를 공개합니다. APK, 해당 소스와 고지를 연결하고 마지막에 자체 서명 목록을 갱신합니다. 2.2.1 APK는 그대로 둡니다.
+
+### 이후 출시와 장애 대응
+
+- 게임 저장소의 검증한 소스 커밋에 해당 태그를 둡니다. 새 Android 전용 릴리스는 `gh release create <태그> <ZIP> --repo <게임-저장소> --verify-tag --latest=false`를 사용합니다. 리리안제 정식 소스와 함께 게시할 때는 [LilyMod 절차](https://github.com/kekwkekw/lilyange-ko/blob/main/docs/UPDATE_PIPELINE_KO.md)를 따릅니다. 기존 릴리스에는 `gh release upload <태그> <ZIP> --repo <게임-저장소>`로 누락 파일만 추가합니다.
+- KoPatcher의 새 호환 릴리스에는 항상 `gh release create <태그> <같은-ZIP> --repo kekwkekw/kopatcher --latest=false`를 사용합니다. 초안 공개 시에도 최신 지정은 끕니다. 양쪽 공개 확인 후에만 새 서명 목록과 이력을 반영합니다. 두 저장소에서 태그 이름은 같고 커밋은 각 저장소 기준입니다.
+- 게시 전후 및 채널 갱신 후에 Latest와 해당 태그의 공개 자산을 확인합니다. KoPatcher Latest는 현재 정식 APK, gctrans Latest는 PC판이어야 합니다. 다른 출시와 겹치지 않았는지 확인한 뒤 오지정된 경우에만 `gh release edit <정상-태그> --repo <저장소> --latest`로 되돌립니다. Latest 복원에는 재서명이 필요 없습니다.
 
 ```sh
-gh api repos/kekwkekw/kopatcher/releases/latest --jq '[.tag_name, (.assets[] | [.name,.state,.size,.digest])]'
-gh api "repos/kekwkekw/kopatcher/releases/tags/$MOD_TAG" --jq '[.tag_name, (.assets[] | [.name,.state,.size,.digest])]'
+gh api "repos/$REPO/releases/latest" --jq '[.tag_name, .assets[].name]'
+gh api "repos/$REPO/releases/tags/$MOD_TAG" --jq '[.tag_name, (.assets[] | [.name,.state,.size,.digest])]'
 ```
 
-`MOD_TAG`는 해당 모드 ZIP에서 확장자를 뺀 이름입니다. Latest가 바뀌었다면 동시에 새 패치기가 출시됐는지 먼저 확인합니다. 모드가 Latest를 차지했으면 현재 안정 APK의 태그를 확인해 `gh release edit <정식-패치기-태그> --repo kekwkekw/kopatcher --latest`로 복원하고 재조회합니다. 기존 모드 ZIP과 태그는 설치·복구에 필요하므로 유지합니다. Latest 복구만으로는 목록 순번을 올리지 않습니다.
-
-리리안제는 [소스 배포 절차](https://github.com/kekwkekw/lilyange-ko/blob/main/docs/UPDATE_PIPELINE_KO.md)에 따라 같은 이름의 태그에 소스 릴리스도 게시합니다. 두 저장소의 태그가 가리키는 커밋은 각 저장소 기준입니다. 모드 소스의 기준 커밋은 소스 저장소에서 확인합니다.
+- 한쪽만 게시됐다면 목록 전환을 보류합니다. 공개 후 파일 누락은 원래 서명한 정확한 ZIP만 복구합니다. 잘못된 내용이나 버전 충돌은 기존 목록 철회와 더 높은 정상 버전으로 처리합니다. 승인된 버전을 낮추거나 해시를 바꾸지 않습니다.
+- 경로 코드 변경 시에는 기존 컴파일 클래스 경로로 `python -B tests/mod_origins.py --classpath "<CP>" <리리안제-ZIP> <걸크리-ZIP>`을 실행할 수 있습니다. 공개 안정 목록과 로컬 ZIP을 사용하며 HTTP 응답은 모의 처리합니다.
 
 ## 모드 출시
+
+아래 명령의 버전과 원본 코드는 예시입니다. 실제 배포 시에는 해당 판본의 승인된 값을 사용합니다.
 
 1. `catalog.json`에서 판본 ID, 필수 DLL 경로, 기준 로더와 원본 서명을 확인합니다. 2.2.0은 `minPatcher`를 먼저 읽어 업데이트 필요 여부를 판단합니다. `--minimum`을 생략하면 판본별 하한(걸크리R 28, 리리안제 26)을 사용하며 그보다 낮게 지정할 수 없습니다.
 2. 서명 PC에서 Python과 cryptography, pywin32를 사용합니다. 기존 키를 다시 생성하지 않습니다. 입력과 출력은 저장소 밖에서 준비합니다.
 
 ```
-python tools/publish.py --edition lilyange-r18 --version 0.7.5 --code 203 --code 204 --unity 2021.3.43f1 --input INPUT --output DIST --feeds STAGING --summary "모드 업데이트"
-python tools/verify.py STAGING/stable/lilyange-r18.json DIST/LilyMod-Android-ko-v0.7.5.zip
+python tools/publish.py --edition lilyange-r18 --version 0.7.6 --code 204 --code 206 --unity 2021.3.43f1 --input INPUT --output DIST --feeds STAGING --summary "모드 업데이트"
+python tools/mod_plan.py STAGING/stable/lilyange-r18.json DIST/LilyMod-Android-ko-v0.7.6.zip
 ```
 
-3. ZIP 파일명에서 .zip을 뺀 태그로 `--latest=false`를 명시해 GitHub Release를 만듭니다. 새 파일을 올리고 공개 다운로드 경로에서 크기와 SHA-256을 확인합니다. 기존 버전의 파일을 바꾸지 않습니다.
+3. 위 병행 게시 절차를 따릅니다. 공개 ZIP마다 같은 목록으로 `tools/verify.py <목록> <ZIP>`을 실행합니다.
 4. 목록은 ZIP 확인 후 별도 커밋으로 main에 올립니다. 서명 대상은 payload를 Base64로 복원한 원본 바이트입니다. stable과 beta는 별도 순번을 사용합니다. 2.1.2부터 새 실행마다 목록을 조회합니다. 복귀 시 마지막 성공 후 60초가 지나면 다시 조회하고 실패 후 10초 동안 자동 재시도를 억제합니다. 수동 확인과 채널 전환은 즉시 요청하며 진행 중인 같은 요청은 공유합니다. 첫 확인에는 네트워크가 필요합니다. 철회된 목록을 수신했거나 원본·설치 대상·작업 구성이 달라지면 이전 APK를 사용할 수 없습니다.
 5. 패치기와 모드의 서명 목록은 발행 시각부터 기본 365일 동안 유효합니다. `--days`로 1~365일을 지정할 수 있습니다. 만료일만 갱신할 때는 기존 배포 파일과 호환 정보를 유지하고 목록 순번을 높여 재서명합니다.
 6. 철회 시 같은 ZIP과 --withdraw로 새 순번을 발행합니다. 기기가 새 목록을 받아야 효력이 생깁니다. 복구는 정상 코드를 더 높은 버전으로 발행합니다. 앱 삭제 또는 낮은 버전 강제 설치는 지원하지 않습니다.
@@ -51,7 +72,7 @@ python tools/verify.py STAGING/stable/lilyange-r18.json DIST/LilyMod-Android-ko-
 원본 호환 코드만 갱신할 때는 아래 예시처럼 `--from-zip`으로 공개 ZIP을 그대로 읽어 목록 순번을 올립니다. ZIP의 SHA-256은 유지됩니다. 유지할 코드와 차단 목록도 함께 지정합니다.
 
 ```
-python tools/publish.py --edition lilyange-r18 --version 0.7.5 --code 203 --code 204 --code 205 --min-source-code 203 --block-code 206 --unity 2021.3.43f1 --from-zip DIST/LilyMod-Android-ko-v0.7.5.zip --output DIST --feeds STAGING --summary "원본 호환 범위 갱신"
+python tools/publish.py --edition lilyange-r18 --version 0.7.5 --code 204 --code 206 --code 207 --min-source-code 204 --unity 2021.3.43f1 --from-zip DIST/LilyMod-Android-ko-v0.7.5.zip --output DIST --feeds STAGING --summary "원본 호환 범위 갱신"
 ```
 
 ## 변경에 따른 확인 범위
