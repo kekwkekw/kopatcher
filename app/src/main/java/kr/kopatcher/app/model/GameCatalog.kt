@@ -55,6 +55,15 @@ data class InstalledPkgInfo @JvmOverloads constructor(
 enum class OverrideKind { UNIDENTIFIED_MOD, DOWNGRADE_CHANNEL, DIFFERENT_SAME_VERSION, UNITY_PATCH_DRIFT, EXPIRED_FEED }
 data class OverrideConfirm(val kind: OverrideKind, val title: String, val message: String)
 
+// Capture the exact warnings shown. In particular an approval may expire while
+// a dialog or the system permission activity is open.
+class PatchRequest(val game: GameUiState) {
+    val warnings = game.overrideWarnings
+    fun matches(current: GameUiState?, channel: String): Boolean =
+        current != null && current == game && current.blocked == null &&
+            current.entry.release?.channel == channel && current.overrideWarnings == warnings
+}
+
 data class GameUiState(
     val entry: GameEntry,
     val source: InstalledPkgInfo?,

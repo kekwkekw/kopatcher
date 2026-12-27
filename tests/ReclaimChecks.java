@@ -115,6 +115,9 @@ class ReclaimChecks {
         check(Files.isRegularFile(apk(root,lily.getId())),"corrupt game output preserved");
         check(Files.notExists(otherWork),"healthy game work reclaimed");
         check(Files.notExists(otherOutput),"healthy game output reclaimed");
+        write(root,"damaged-"+LILY+"-"+UUID.randomUUID()+".bak","{");
+        Job.Companion.reclaimDirectory(root.toFile(),entries,Map.of(),Map.of(),Set.of(),Set.of(),Set.of());
+        check(Files.isRegularFile(apk(root,lily.getId())),"preserve output after record isolation");
     }
 
     public static void main(String[] args) throws Exception {

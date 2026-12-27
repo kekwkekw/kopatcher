@@ -1,0 +1,10 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <!-- The moon and sleepy eyes are holes, so SystemUI can tint the entire silhouette. -->
+    <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd"
+        android:pathData="M4,8 Q3.5,5.4 4.3,2.6 Q4.6,1.7 5.6,2.1 Q8.2,3.3 9.4,5.2 Q12,4.6 14.6,5.2 Q16,3.1 18.6,2 Q19.5,1.7 19.8,2.7 Q20.6,5.5 20,8 Q22.8,10 23,14 L21.4,13.4 Q22.8,15.7 21.6,18.4 L20.6,17.5 Q19,21.8 12,21.8 Q5,21.8 3.4,17.5 L2.4,18.4 Q1.2,15.7 2.6,13.4 L1,14 Q1.3,10 4,8 Z
+        M15,7 A1.95,1.95 0,1 1,13.8,10.1 A2.75,2.75 0,1 0,15,7 Z
+        M5,14 Q8,15.5 11,14 Q10.6,16.8 8,16.8 Q5.5,16.8 5,14 Z
+        M13,14 Q16,15.5 19,14 Q18.5,16.8 16,16.8 Q13.4,16.8 13,14 Z"/>
+</vector>

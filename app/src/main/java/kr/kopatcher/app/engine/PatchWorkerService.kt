@@ -2,10 +2,6 @@ package kr.kopatcher.app.engine
 
 import android.app.ActivityManager
 import android.app.Application
-import android.app.Notification
-import android.app.NotificationChannel
-import android.app.NotificationManager
-import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
@@ -15,8 +11,6 @@ import android.os.PowerManager
 import android.os.Process
 import android.os.SystemClock
 import kr.kopatcher.app.BuildConfig
-import kr.kopatcher.app.MainActivity
-import kr.kopatcher.app.R
 import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
@@ -26,6 +20,7 @@ import kotlin.concurrent.thread
 
 class PatchWorkerService : Service() {
 
+    private val notifications by lazy { PatchNotifications(this) }
     private val running = AtomicBoolean(false)
 
     private external fun runCoreClrEngine(
@@ -40,8 +35,7 @@ class PatchWorkerService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        ensureChannel()
-        startForeground(NOTIF_ID, buildNotification("설치 파일 준비 중"))
+        startForeground(PatchNotifications.PROGRESS_ID, notifications.build(PatchNotice.progress("", PatchStep.START)))
         if (intent == null) {
             if (!running.get()) {
                 stopForeground(STOP_FOREGROUND_REMOVE)
@@ -104,6 +98,7 @@ class PatchWorkerService : Service() {
             }
         try {
                 job.save(this,previous)
+                if (previous != null) PatchNotifications.dismissResult(this, previous)
                 val base=GameCatalogLoader.loadBundled(this).single{it.id==gameId}
                 gameName=base.name
                 require(job.channel in listOf("stable","beta"))
@@ -138,7 +133,7 @@ class PatchWorkerService : Service() {
                 val loaderZip=bundle(entry.loaderAsset,entry.loaderSha,File(cacheDir,"loader-"+entry.loaderSha+".zip"))
                 val modZip=if(entry.release!=null){
                     job.copy(stage="Download",message="모드 "+entry.version+" 다운로드 및 검증 중").save(this,previous)
-                    updateNotification("모드 다운로드 및 검증 중")
+                    notifications.post(PatchNotice.progress(gameName, PatchStep.DOWNLOAD))
                     ReleaseChannel.fetch(this,entry)
                 }else bundle(entry.modAsset,entry.modSha,File(cacheDir,"mod-"+entry.modSha+".zip"))
                 val canonicalSourceApk = File(sourceApkPath).canonicalPath
@@ -170,17 +165,18 @@ class PatchWorkerService : Service() {
                         if (stageFile.isFile) {
                             val s = stage().orEmpty()
                             if (s.isNotEmpty() && s != lastStage) {
-                                val label = stageToKorean(s)
+                                val step = PatchStep.fromEngine(s)
+                                val label = step?.message ?: "$s 진행 중..."
                                 // A failed progress write (e.g. ENOSPC) must not kill the worker.
                                 if(runCatching{job.copy(stage=s,message=label).save(this@PatchWorkerService,previous)}.isSuccess){
                                     lastStage=s
-                                    updateNotification("$gameName: $label")
+                                    notifications.post(PatchNotice.progress(gameName, step ?: PatchStep.START))
                                 }
                             }
                             if(guard!=null && s==UnityDownloadWatch.STAGE)synchronized(watching){
                                 if(watching.get())guard.poll(SystemClock.uptimeMillis(),::stage,{stalled->
                                     val mark=if(stalled)job.copy(stage=UnityDownloadWatch.TIMED_OUT,message=UnityDownloadWatch.MESSAGE)
-                                             else job.copy(stage=s,message=stageToKorean(s))
+                                             else job.copy(stage=s,message=PatchStep.UNITY.message)
                                     runCatching{mark.save(this@PatchWorkerService,previous)}
                                 }){
                                     // The managed call has no body cancellation token. Only terminate
@@ -240,8 +236,8 @@ class PatchWorkerService : Service() {
                 runCatching { Job.deleteTreeSafe(File(jobDir, "gen")) }
                 runCatching { Job.deleteTreeSafe(File(jobDir, "deployment")) }
 
-                job.copy(stage="SignApk",message="7/7 · 서명과 설치 파일 확인 중").save(this,previous)
-                updateNotification("$gameName: APK 정렬 및 서명 중...")
+                job.copy(stage="SignApk",message=PatchStep.SIGN.message).save(this,previous)
+                notifications.post(PatchNotice.progress(gameName, PatchStep.SIGN))
                 val finalizerNotes = ApkFinalizer(this).finalizeAndSign(
                     unsignedApk = unsignedApk,
                     buildInfo=BuildStamp.metadata(entry,source,job.id),
@@ -266,16 +262,16 @@ class PatchWorkerService : Service() {
                 job.copy(state="READY",stage="Ready",message="설치 준비 완료",apkSha=sha,
                     apkSize=signedApk.length(),apkMtime=signedApk.lastModified()).save(this)
                 if(previous!=null && previous.id!=job.id)runCatching{previous.apk(this).delete()}
-                postResultNotification("$gameName 한글판 준비 완료", "탭해서 설치를 계속하세요.")
+                notifications.post(PatchNotice.ready(gameName), job)
         } catch(t:Throwable) {
             finishWatching()
             runCatching { logOut.appendText(t.stackTraceToString()) }
             val stage=runCatching{File(jobDir,"stage.txt").readText().trim()}.getOrNull()
             val message=JobDiagnostics.message(stage,t.toString())
-            job.finishFailure(this,previous,message){
+            val terminal = job.finishFailure(this,previous,message){
                 GameCatalogLoader.loadBundled(this).single{it.id==gameId}
             }
-            postResultNotification("$gameName 한글판 만들기 실패", message)
+            notifications.post(PatchNotice.failed(gameName, message), terminal)
         } finally {
             if (wl.isHeld) runCatching { wl.release() }
             job.discardWork(this)
@@ -342,72 +338,5 @@ class PatchWorkerService : Service() {
         val memLimitMb = JobDiagnostics.computeMemoryLimitMb(totalMb, availMb)
         logOut.appendText("Memory: total=${totalMb}MB avail=${availMb}MB limit=${memLimitMb}MB\n")
         return memLimitMb
-    }
-
-    private fun stageToKorean(stage: String): String = when (stage) {
-        "ExtractIl2Cpp" -> "1/7 · 원본 게임 바이너리 추출 중..."
-        "DownloadUnityLibs" -> "2/7 · Unity 라이브러리 확인/다운로드 중..."
-        "Cpp2IL" -> "3/7 · 게임 구조 분석 중 · 기기에 따라 몇 분 걸릴 수 있습니다."
-        "Il2CppInterop" -> "4/7 · 모드 인터페이스 생성 중 · 기기에 따라 몇 분 걸릴 수 있습니다."
-        "ExtractMod" -> "5/7 · 한국어 패치 준비 중..."
-        "PatchApk" -> "6/7 · APK 패치 주입 중..."
-        else -> "$stage 진행 중..."
-    }
-
-    private fun ensureChannel() {
-        val nm = getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(
-            NotificationChannel(CHANNEL_ID, "한글패치 진행 상태", NotificationManager.IMPORTANCE_LOW)
-        )
-        nm.createNotificationChannel(
-            NotificationChannel(CHANNEL_RESULT_ID, "한글패치 완료 알림", NotificationManager.IMPORTANCE_DEFAULT)
-        )
-    }
-
-    private fun postResultNotification(title: String, text: String) {
-        try {
-            val pending = PendingIntent.getActivity(
-                this, 0, Intent(this, MainActivity::class.java),
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            )
-            val notification = Notification.Builder(this, CHANNEL_RESULT_ID)
-                .setSmallIcon(R.drawable.ic_launcher_fg)
-                .setContentTitle(title)
-                .setContentText(text)
-                .setAutoCancel(true)
-                .setContentIntent(pending)
-                .build()
-            getSystemService(NotificationManager::class.java).notify(NOTIF_RESULT_ID, notification)
-        } catch (_: SecurityException) {}
-    }
-
-    private fun buildNotification(text: String): Notification {
-        val pi = PendingIntent.getActivity(
-            this,
-            0,
-            Intent(this, MainActivity::class.java),
-            PendingIntent.FLAG_IMMUTABLE,
-        )
-        return Notification.Builder(this, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_launcher_fg)
-            .setContentTitle("한패 설치기")
-            .setContentText(text)
-            .setOngoing(true)
-            .setContentIntent(pi)
-            .build()
-    }
-
-    private fun updateNotification(text: String) {
-        val nm = getSystemService(NotificationManager::class.java)
-        // Progress is still available in the app if notifications are denied.
-        try { nm.notify(NOTIF_ID, buildNotification(text)) }catch(_:SecurityException){}
-    }
-
-    companion object {
-        const val CHANNEL_ID = "kopatcher_progress"
-        const val NOTIF_ID = 1001
-        const val CHANNEL_RESULT_ID = "kopatcher_result"
-        const val NOTIF_RESULT_ID = 1002
-
     }
 }

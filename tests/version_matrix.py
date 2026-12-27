@@ -1,7 +1,7 @@
 """Run isolated decision tests against compiled release classes using JDK 17+.
 
 python -B tests/version_matrix.py --classpath "<release classes>;<android.jar>;<kotlin-stdlib.jar>" \
-    [--old-classes <previous release classes> --old-code 27|28] [--source-apk <official code 204 APK>]
+    [--old-classes <previous release classes> --old-code 27|28|29|31] [--source-apk <official code 204 APK>]
 
 For just the GCMod transition, supply --gc-migration <1.0.0-alpha1.apk> <1.0.0-alpha2.apk>.
 The old patchers supply DLL bytes only. Nothing from them is executed.
@@ -215,7 +215,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--classpath", required=True)
     p.add_argument("--old-classes", type=Path)
-    p.add_argument("--old-code", type=int, choices=(27, 28, 29), default=27)
+    p.add_argument("--old-code", type=int, choices=(27, 28, 29, 31), default=27)
     p.add_argument("--source-apk", type=Path)
     p.add_argument("--gc-migration", nargs=2, type=Path, metavar=("ALPHA1_APK", "ALPHA2_APK"))
     p.add_argument("--java", default="java")
@@ -234,7 +234,7 @@ def main():
     fixture.extend(gc[k] for k in ("loaderSha", "dllPath", "dllSha", "modSha", "sourceCert", "sourcePackage", "targetPackage", "targetAppName", "artifact"))
     with tempfile.TemporaryDirectory() as sandbox:
         tmp = Path(sandbox)
-        runs = [(31, [])]
+        runs = [(32, [])]
         if args.gc_migration:
             migration_fixtures(tmp, args.gc_migration)
             fixture.append("--gc-migration")

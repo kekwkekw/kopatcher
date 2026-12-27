@@ -20,6 +20,12 @@ sealed interface PatcherDownloadState {
     data class Failed(val target: PatcherRelease, val message: String) : PatcherDownloadState
 }
 
+// A failed download belongs to exactly one still-offered release.
+fun PatcherDownloadState.forOffer(feed: FeedState, due: Boolean): PatcherDownloadState =
+    if (this is PatcherDownloadState.Failed &&
+        (due || !feed.confirmed || target != feed.app || !target.newer)
+    ) PatcherDownloadState.Idle else this
+
 data class FeedState(
     val entry:GameEntry?=null,
     val app:PatcherRelease?=null,
@@ -68,6 +74,22 @@ internal object FeedRequests {
 
 /** Retained across rotation. A finished activity or a new process gets a new window. */
 class FeedSession:ViewModel() {
+    // Retain the approved request across a configuration change, never across a cold start.
+    var awaitingPermission: PatchRequest? = null
+    var returnedRequest by mutableStateOf<PatchRequest?>(null)
+        private set
+
+    fun permissionReturned() {
+        val request = awaitingPermission ?: return
+        awaitingPermission = null
+        returnedRequest = request
+    }
+
+    fun consumeRequest(request: PatchRequest): Boolean {
+        if (returnedRequest !== request) return false
+        returnedRequest = null
+        return true
+    }
     private val policy=RefreshPolicy()
     private val states=mutableStateMapOf<FeedKey,FeedState>()
     private val work=mutableMapOf<FeedKey,Deferred<FeedState>>()
@@ -138,6 +160,9 @@ class FeedSession:ViewModel() {
             }
             policy.finish(key,SystemClock.elapsedRealtime(),result.error.isEmpty())
             states[key]=result
+            if (key == FeedKey.APP && result.confirmed) {
+                patcherDownload = patcherDownload.forOffer(result, result.expired)
+            }
             work.remove(key)
             result
         }

@@ -43,7 +43,7 @@ jobs:
         env:
           ANDROID_NDK_HOME: ''
           ANDROID_NDK_ROOT: ''
-        run: gradle :app:compileReleaseKotlin :app:compileReleaseJavaWithJavac --no-daemon --console=plain
+        run: gradle :app:compileReleaseKotlin :app:compileReleaseJavaWithJavac :app:lintRelease --no-daemon --console=plain
       - name: Resolve release classpath
         shell: bash
         run: |
@@ -61,5 +61,7 @@ jobs:
       - run: java -cp "$CP" tests/EngineChecks.java
       - run: java -cp "$CP" tests/RefreshChecks.java
       - run: java -cp "$CP" tests/UnityWatchChecks.java
+      - run: java -cp "$CP" tests/HomeStateChecks.java
+      - run: java -cp "$CP" tests/PatchNoticeChecks.java
       - run: python -B tests/reclaim_checks.py --classpath "$CP"
       - run: python -B tests/version_matrix.py --classpath "$CP"

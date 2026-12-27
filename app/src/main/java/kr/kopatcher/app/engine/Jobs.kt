@@ -10,6 +10,7 @@ import kr.kopatcher.app.model.GameEntry
 import kr.kopatcher.app.model.GameUiState
 import kr.kopatcher.app.model.Release
 import kr.kopatcher.app.model.ReleaseChannel
+import kr.kopatcher.app.model.Signature
 import kr.kopatcher.app.model.digest256
 import java.io.DataInputStream
 import java.io.File
@@ -27,6 +28,8 @@ data class Job @JvmOverloads constructor(
     val channel:String="stable",val targetUpdated:Long=-1,val apkSize:Long=0L,val apkMtime:Long=0L
 ) {
     fun apk(c:Context)=File(c.filesDir,"output/ko-$id.apk")
+    fun installedBy(current: GameUiState) = state == "READY" && game == current.entry.id &&
+        current.signature == Signature.MATCH && current.installed?.job == id
     fun expiredDuringBuild(release:Release, nowSec:Long=System.currentTimeMillis()/1000):Boolean =
         started/1000 < release.expires && release.isExpired(nowSec)
     fun validFile(c:Context)=runCatching{
@@ -107,6 +110,19 @@ data class Job @JvmOverloads constructor(
         // Fail closed for the final installer check. An inaccessible lock is not a live job.
         @Synchronized fun alive(c:Context):Boolean=withStatus(c){it}
 
+        // Re-read under the worker lock. Never replace a valid record or treat an
+        // I/O exception as malformed JSON. A backup is private to this game.
+        @Synchronized fun repairRecord(c: Context, game: String) = withStatus(c) { active ->
+            check(!active)
+            val file = path(c, game)
+            if (Files.notExists(file.toPath(), LinkOption.NOFOLLOW_LINKS)) return@withStatus
+            check(file.isPlainFile())
+            if (read(c, game) != null) return@withStatus
+            val backup = File(c.filesDir, "damaged-$game-${java.util.UUID.randomUUID()}.bak")
+            Files.move(file.toPath(), backup.toPath(), java.nio.file.StandardCopyOption.ATOMIC_MOVE)
+            swept = null
+        }
+
         // A process can die between committing READY and deleting both the staging
         // tree and the superseded APK. Check once per terminal state, under lock.
         private data class SweepKey(val root: File, val entries: List<GameEntry>, val records: Map<String, Job>,
@@ -173,6 +189,9 @@ data class Job @JvmOverloads constructor(
             val output = File(root, "output").takeIf { it.isPlainDirectory() }
             val work = File(root, "work").takeIf { it.isPlainDirectory() }
             val feeds = File(root, "feeds").takeIf { it.isPlainDirectory() }
+            // A recovered record no longer identifies its old APK. Keep that
+            // output until a replacement is available.
+            val backups = root.listFiles().orEmpty().filter { it.name.endsWith(".bak") }
 
             fun deleteOutput(id: String) {
                 if (output == null) return
@@ -216,6 +235,7 @@ data class Job @JvmOverloads constructor(
                 }
                 if (game in corruptGames || meta.optString("target") != games[game]?.targetPackage) continue
                 val cur = records[game]
+                if (cur?.state != "READY" && backups.any { it.name.startsWith("damaged-$game-") }) continue
                 if (cur == null || installedJobIds[game] == cur.id || cur.state == "ERROR" ||
                     (cur.state == "READY" && verified.getOrPut(game) { validFileInRoot(root, cur) })) {
                     file.delete()
@@ -344,7 +364,7 @@ data class Job @JvmOverloads constructor(
                     }
                 }
                 Snapshot(records, active, gameErrors = corruptGames.associateWith {
-                    "작업 기록을 읽을 수 없습니다. 다시 만들어 주세요."
+                    "작업 기록을 읽을 수 없습니다. 기록을 다시 확인하고 복구해 주세요."
                 })
             }
         } catch (_: Exception) {

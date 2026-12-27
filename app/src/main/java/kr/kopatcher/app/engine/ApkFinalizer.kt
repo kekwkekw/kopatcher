@@ -55,8 +55,8 @@ class ApkFinalizer(private val context: Context) {
                 .setMinCheckedPlatformVersion(25)
                 .build()
                 .verify()
-            if(!verify.isVerified)return null
-              val cert = verify.signerCertificates.singleOrNull() ?: return null
+            if (!verify.isVerified) return null
+            val cert = verify.signerCertificates.singleOrNull() ?: return null
             sha256Hex(cert.encoded)
         }.getOrNull()
     }

@@ -31,8 +31,8 @@ android {
         applicationId = "kr.kopatcher.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 31
-        versionName = "2.2.1"
+        versionCode = 32
+        versionName = "2.3.0"
 
         ndk {
             abiFilters += "arm64-v8a"
@@ -89,6 +89,10 @@ android {
     }
 
     buildTypes {
+        debug {
+            applicationIdSuffix = ".debug"
+            versionNameSuffix = "-debug"
+        }
         release {
             isMinifyEnabled = false
         }

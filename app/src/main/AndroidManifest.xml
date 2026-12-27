@@ -26,6 +26,7 @@
 
         <activity
             android:name=".MainActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout"
             android:launchMode="singleTop"
             android:exported="true">
             <intent-filter>
@@ -35,7 +36,7 @@
         </activity>
 
         <provider android:name=".model.RuntimeProvider"
-            android:authorities="kr.kopatcher.app.runtime" android:exported="true"
+            android:authorities="${applicationId}.runtime" android:exported="true"
             android:grantUriPermissions="false" />
 
         <service

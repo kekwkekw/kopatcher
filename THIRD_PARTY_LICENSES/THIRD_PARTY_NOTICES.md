@@ -1,4 +1,4 @@
-# KoPatcher 2.2.1 서드파티 고지
+# KoPatcher 2.3.0 서드파티 고지
 
 각 구성 요소에는 해당 프로젝트의 라이선스가 적용됩니다. [Apache-2.0 전문](../LICENSE), [LGPL-3.0 전문](LGPL-3.0.txt), [LemonLoader 및 LemonLoader.Patcher 원문 고지](LemonLoader-NOTICE.txt)를 함께 제공합니다.
 

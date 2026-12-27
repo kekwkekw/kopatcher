@@ -107,14 +107,15 @@ class VersionMatrix {
             expect("G01 after combined installation -> "+decision(done), done.getCurrent());
             var blocked=standard(adjusted(b,client+1,END,true,"stable",204L),stamp(a,100));
             expectBlock("G02 next patcher required on code "+client,blocked);
-            String nextVersion=client==28?"2.1.4":client==29?"2.2.0":"2.2.2";
-            String currentVersion=client==28?"2.1.3":client==29?"2.1.4":"2.2.1";
+            String nextVersion=client==28?"2.1.4":client==29?"2.2.0":client==31?"2.3.0":"2.3.1";
+            String currentVersion=client==28?"2.1.3":client==29?"2.1.4":client==31?"2.2.1":"2.3.0";
             var update=new PatcherRelease(4,client+1,nextVersion,"self",100,END,true,"test");
             var current=new PatcherRelease(3,client,currentVersion,"self",100,END,true,"test");
             var delayed=new FeedState(null,update,1,true,"");
             var failed=new FeedState(null,update,1,false,"offline");
             var unpublished=new FeedState(null,current,1,false,"");
             var approved=new FeedState(null,update,1,false,"");
+            expect("G02 current patcher version "+currentVersion,current.matchesClient() && !current.getNewer());
             expect("G02 waiting for patcher feed",!delayed.getConfirmed());
             expect("G02 previous app offer unavailable on failure",!failed.getConfirmed());
             expect("G02 patcher not yet published",unpublished.getConfirmed() && !unpublished.getApp().getNewer());
