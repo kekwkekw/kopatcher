@@ -4,6 +4,23 @@
 
 기존 패치기 APK 서명 키, 기기에서 만든 한글판 서명 키, 원격 배포 목록 서명 키를 독립적으로 관리합니다. 이 저장소에는 목록 검증용 공개키만 둡니다. 서명 PC의 Windows 사용자 보호 저장소와 원래 APK 서명 환경을 유지하세요. 공개키를 교체할 때는 기존 APK의 신뢰 관계와 전환 경로를 먼저 마련해야 합니다.
 
+## GitHub Latest와 모드 ZIP
+
+이 저장소의 [최신 릴리스](https://github.com/kekwkekw/kopatcher/releases/latest)는 README의 패치기 설치 링크입니다. **정식 패치기 APK만 Latest로 지정합니다.** 게임별 모드, 시험판 등 다른 자산을 올릴 때는 자동 지정을 사용하지 않습니다.
+
+- 게시 전에 현재 패치기 안정 목록과 Latest의 태그·APK 파일명·크기·SHA-256을 대조합니다. 정식 패치기 출시 때만 새 APK 릴리스에 `--latest`를 명시합니다.
+- 모든 게임의 Android 모드 ZIP은 `gh release create <태그> <ZIP> --repo kekwkekw/kopatcher --latest=false`로 게시합니다. 웹에서는 최신 릴리스 지정 옵션을 해제하고 API에서는 `make_latest`를 문자열 `"false"`로 보냅니다. 초안을 공개할 때도 같은 원칙을 적용합니다.
+- 모드 게시 직후와 채널 반영 후에 아래 두 조회를 실행합니다. 첫 결과는 **현재 정식 패치기 태그와 APK**여야 합니다. 두 번째 결과는 방금 올린 모드 ZIP이어야 합니다. 파일 상태가 uploaded인지 확인하고 크기와 SHA-256을 발행 기록과 대조합니다.
+
+```sh
+gh api repos/kekwkekw/kopatcher/releases/latest --jq '[.tag_name, (.assets[] | [.name,.state,.size,.digest])]'
+gh api "repos/kekwkekw/kopatcher/releases/tags/$MOD_TAG" --jq '[.tag_name, (.assets[] | [.name,.state,.size,.digest])]'
+```
+
+`MOD_TAG`는 해당 모드 ZIP에서 확장자를 뺀 이름입니다. Latest가 바뀌었다면 동시에 새 패치기가 출시됐는지 먼저 확인합니다. 모드가 Latest를 차지했으면 현재 안정 APK의 태그를 확인해 `gh release edit <정식-패치기-태그> --repo kekwkekw/kopatcher --latest`로 복원하고 재조회합니다. 기존 모드 ZIP과 태그는 설치·복구에 필요하므로 유지합니다. Latest 복구만으로는 목록 순번을 올리지 않습니다.
+
+리리안제는 [소스 배포 절차](https://github.com/kekwkekw/lilyange-ko/blob/main/docs/UPDATE_PIPELINE_KO.md)에 따라 같은 이름의 태그에 소스 릴리스도 게시합니다. 두 저장소의 태그가 가리키는 커밋은 각 저장소 기준입니다. 모드 소스의 기준 커밋은 소스 저장소에서 확인합니다.
+
 ## 모드 출시
 
 1. `catalog.json`에서 판본 ID, 필수 DLL 경로, 기준 로더와 원본 서명을 확인합니다. 2.2.0은 `minPatcher`를 먼저 읽어 업데이트 필요 여부를 판단합니다. `--minimum`을 생략하면 판본별 하한(걸크리R 28, 리리안제 26)을 사용하며 그보다 낮게 지정할 수 없습니다.
@@ -14,7 +31,7 @@ python tools/publish.py --edition lilyange-r18 --version 0.7.5 --code 203 --code
 python tools/verify.py STAGING/stable/lilyange-r18.json DIST/LilyMod-Android-ko-v0.7.5.zip
 ```
 
-3. ZIP 파일명에서 .zip을 뺀 태그로 GitHub Release를 만듭니다. 새 파일을 올리고 공개 다운로드 경로에서 크기와 SHA-256을 확인합니다. 기존 버전의 파일을 바꾸지 않습니다.
+3. ZIP 파일명에서 .zip을 뺀 태그로 `--latest=false`를 명시해 GitHub Release를 만듭니다. 새 파일을 올리고 공개 다운로드 경로에서 크기와 SHA-256을 확인합니다. 기존 버전의 파일을 바꾸지 않습니다.
 4. 목록은 ZIP 확인 후 별도 커밋으로 main에 올립니다. 서명 대상은 payload를 Base64로 복원한 원본 바이트입니다. stable과 beta는 별도 순번을 사용합니다. 2.1.2부터 새 실행마다 목록을 조회합니다. 복귀 시 마지막 성공 후 60초가 지나면 다시 조회하고 실패 후 10초 동안 자동 재시도를 억제합니다. 수동 확인과 채널 전환은 즉시 요청하며 진행 중인 같은 요청은 공유합니다. 첫 확인에는 네트워크가 필요합니다. 철회된 목록을 수신했거나 원본·설치 대상·작업 구성이 달라지면 이전 APK를 사용할 수 없습니다.
 5. 패치기와 모드의 서명 목록은 발행 시각부터 기본 365일 동안 유효합니다. `--days`로 1~365일을 지정할 수 있습니다. 만료일만 갱신할 때는 기존 배포 파일과 호환 정보를 유지하고 목록 순번을 높여 재서명합니다.
 6. 철회 시 같은 ZIP과 --withdraw로 새 순번을 발행합니다. 기기가 새 목록을 받아야 효력이 생깁니다. 복구는 정상 코드를 더 높은 버전으로 발행합니다. 앱 삭제 또는 낮은 버전 강제 설치는 지원하지 않습니다.
