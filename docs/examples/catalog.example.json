@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 3,
+  "games": [
+    {
+      "id": "samplegame-global",
+      "minPatcher": 33,
+      "name": "예시 게임",
+      "edition": "Android 일반판",
+      "modVersion": "SampleMod v1.0.0",
+      "sourcePackage": "com.example.samplegame",
+      "targetPackage": "com.example.samplegame.mod",
+      "targetAppName": "예시 게임",
+      "loaderAsset": "bundled/LemonLoader-v0.7.4-android.4-Android-arm64.zip",
+      "modAsset": "",
+      "removeOtherAbis": true,
+      "vpnHint": "",
+      "dllPath": "Mods/SampleMod.dll",
+      "dllSha": "1111111111111111111111111111111111111111111111111111111111111111",
+      "versions": {
+        "1111111111111111111111111111111111111111111111111111111111111111": "1.0.0"
+      },
+      "modSha": "2222222222222222222222222222222222222222222222222222222222222222",
+      "loaderSha": "3333333333333333333333333333333333333333333333333333333333333333",
+      "sourceCert": "4444444444444444444444444444444444444444444444444444444444444444",
+      "artifact": "SampleMod-Android-ko",
+      "modOrigin": {
+        "repo": "example-owner/samplegame-ko",
+        "fromVersion": "1.0.0"
+      },
+      "allowedFiles": [
+        "Mods/SampleMod.dll"
+      ]
+    }
+  ]
+}

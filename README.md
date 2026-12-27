@@ -60,6 +60,10 @@ Android는 APK를 여는 앱마다 설치 권한을 따로 관리합니다. ‘�
 
 지원 기준은 arm64 단일 원본 APK입니다. [걸즈 크리에이션 R 안정 목록](channels/stable/girlscreation-r18.json)과 [리리안제 안정 목록](channels/stable/lilyange-r18.json)이 각 게임의 호환 범위를 정합니다. 일반판은 이번 걸즈 크리에이션 R의 전환 대상에서 제외됩니다.
 
+## 새 게임 제안과 모드 기여
+
+[신규 게임·판본 등록 신청](https://github.com/kekwkekw/kopatcher/issues/new?template=new_game.yml)에서 지원을 제안할 수 있습니다. 직접 개발한 모드를 연결하려면 [기여 안내](CONTRIBUTING.md)와 [Android 모드 개발 규약](docs/ANDROID_MOD_KO.md)을 확인하세요.
+
 ## 유지보수
 
 - `catalog.json`의 구형 `versions` 매핑은 기존 설치본 식별용으로 유지합니다. 실제 제공 버전은 [서명된 채널 목록](channels/)이 결정합니다.

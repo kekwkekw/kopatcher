@@ -1,0 +1,48 @@
+name: 신규 게임·판본 등록 신청
+description: 새 게임 지원을 제안하거나 직접 만든 Android 모드의 연결을 요청합니다.
+title: "[게임 등록] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        [기여 안내](https://github.com/kekwkekw/kopatcher/blob/main/CONTRIBUTING.md) · [모드 개발 규약](https://github.com/kekwkekw/kopatcher/blob/main/docs/ANDROID_MOD_KO.md)
+
+        게임과 요청 내용 두 항목만 필수입니다. 모르는 정보는 비워 두세요.
+        공개 이슈에 원본이나 한글판 APK, 개인키, 키 저장소, 계정 정보, 토큰, 기기 식별자를 올리지 마세요.
+  - type: input
+    id: game
+    attributes:
+      label: 게임명과 판본
+      description: 알고 있는 배포처나 판본을 함께 적어 주세요.
+      placeholder: "예시 게임 / Android 일반판 / 공식 스토어"
+    validations:
+      required: true
+  - type: textarea
+    id: request
+    attributes:
+      label: 요청 내용과 진행 상황
+      description: 어떤 지원을 원하시나요? 직접 작업 중이라면 현재 가능한 동작과 필요한 도움도 알려 주세요.
+      placeholder: "PC 번역이 있는 게임의 Android 지원을 제안합니다. 아직 Android 모드는 없습니다."
+    validations:
+      required: true
+  - type: input
+    id: game_url
+    attributes:
+      label: 게임 공식 페이지
+      description: 공개 게임 소개 또는 스토어 페이지 주소를 적어 주세요.
+  - type: textarea
+    id: android_build
+    attributes:
+      label: 확인한 Android 원본 정보
+      description: 패키지명, 버전명과 versionCode, 단일 또는 분할 APK, ARM64 지원, Unity 버전 중 확인한 것만 적어 주세요.
+      placeholder: "com.example.samplegame / 1.2.0 (120) / 단일 APK / ARM64"
+  - type: textarea
+    id: mod_project
+    attributes:
+      label: 모드 저장소와 유지보수 계획
+      description: 공개 저장소·릴리스 링크, 모드 버전, 라이선스, 본인의 역할과 향후 관리 계획을 적어 주세요.
+  - type: textarea
+    id: compatibility
+    attributes:
+      label: 설치·실행 확인과 제약 사항
+      description: 원본과 동시 설치, 로그인 복귀, 번역 표시, 기존 사용자 데이터 유지 등 직접 확인한 항목이나 예상되는 어려움을 적어 주세요.
