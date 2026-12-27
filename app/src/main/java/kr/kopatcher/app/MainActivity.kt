@@ -383,6 +383,7 @@ class MainActivity : ComponentActivity() {
             onRetryFeed = { feeds.refresh(this@MainActivity, base.entry, key, true, "retry") },
             onContinueInstall = { requestAction(Action(PatchRequest(g), install = it)) },
             onStartAction = { requestAction(Action(PatchRequest(g))) },
+            onDiscardPending = ::discardPending,
             onRecovery = { requestAction(Action(PatchRequest(g), rebuild = true)) },
             onRepairRecord = if (canChange) ({ repairGame = e.id }) else null,
             onToggleChannel = {
@@ -530,6 +531,25 @@ class MainActivity : ComponentActivity() {
         val base = GameCatalogLoader.loadBundled(this).single { it.id == id }
         val entry = ReleaseChannel.resolve(this, base, ReleaseChannel.channel(this, id))
         return GameCatalogLoader.inspectInstalled(this, listOf(entry)).single()
+    }
+
+    private fun discardPending(job: Job) {
+        if (!canChange || !foreground || jobs[job.game] != job) return
+        verifyInForeground("대기 중인 설치 파일을 정리하고 있습니다.") {
+            try {
+                withContext(Dispatchers.IO) {
+                    val current = inspect(job.game)
+                    Job.discardPending(this@MainActivity, job, current)
+                    PatchNotifications.dismissResult(this@MainActivity, job)
+                }
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                note = "설치 대기를 취소하지 못했습니다. 작업 상태를 다시 확인해 주세요."
+            }
+            verify = null
+            progress = ""
+            observe()
+        }
     }
 
     private fun repairRecord(id: String) {

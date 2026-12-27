@@ -304,6 +304,7 @@ fun CleanGameCard(
     onRecovery: () -> Unit,
     onToggleChannel: () -> Unit,
     onRepairRecord: (() -> Unit)? = null,
+    onDiscardPending: ((Job) -> Unit)? = null,
 ) {
     val ko = LocalKoColors.current
     val g = card.game
@@ -630,6 +631,32 @@ fun CleanGameCard(
                         color = ko.onSurfaceVariant,
                         fontSize = 12.sp,
                         lineHeight = 17.sp,
+                    )
+                }
+
+                if (candidate != null && onDiscardPending != null) {
+                    var confirmDiscard by remember(candidate) { mutableStateOf(false) }
+                    TextButton(
+                        enabled = gameCanChange && !feed.checking,
+                        onClick = { confirmDiscard = true },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text("설치 대기 취소") }
+                    if (confirmDiscard) AlertDialog(
+                        onDismissRequest = { confirmDiscard = false },
+                        title = { Text("설치 대기를 취소할까요?") },
+                        text = { Text(
+                            "${e.name}의 대기 중인 설치 파일만 삭제합니다. 설치된 게임과 데이터, 설정, 서명 키는 유지됩니다.",
+                            Modifier.verticalScroll(rememberScrollState()),
+                        ) },
+                        confirmButton = {
+                            TextButton(enabled = gameCanChange && !feed.checking, onClick = {
+                                confirmDiscard = false
+                                onDiscardPending(candidate)
+                            }) { Text("대기 파일 삭제") }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = { confirmDiscard = false }) { Text("유지") }
+                        },
                     )
                 }
 

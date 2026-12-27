@@ -309,6 +309,28 @@ class VersionMatrix {
         Files.writeString(out,"other");
         expect("D03 changed bytes",!ready.validFile(ctx));
         expect("D04 unchanged inputs",ready.eligible(g));
+        if (client >= 32) {
+            Path record = Job.Companion.path(ctx,e.getId()).toPath();
+            String data = """
+                {"id":"%s","game":"%s","state":"READY","stage":"Ready","message":"",
+                 "started":100,"sourceUpdated":100,"dll":"%s","apkSha":"%s","appName":"%s",
+                 "plan":"%s","channel":"stable","targetUpdated":110}
+                """.formatted(PREV,e.getId(),e.getDllSha(),hash,app,e.getIdentity());
+            Files.writeString(record,data.replace(PREV,ID));
+            try { Job.Companion.discardPending(ctx,ready,g); throw new AssertionError("stale discard"); }
+            catch (IllegalStateException expected) {
+                expect("D05 superseding job preserved",Files.exists(out) && Files.readString(record).contains(ID));
+            }
+            Files.writeString(record,data);
+            try (var lock=Job.Companion.lock(ctx); var guard=lock.lock()) {
+                try { Job.Companion.discardPending(ctx,ready,g); throw new AssertionError("busy discard"); }
+                catch (IllegalStateException expected) {
+                    expect("D05 active worker protected",Files.exists(out) && Files.exists(record));
+                }
+            }
+            Job.Companion.discardPending(ctx,ready,g);
+            expect("D05 discard only selected output",Files.notExists(out) && Files.notExists(record) && file.exists());
+        }
         expect("D04 source replaced",!ready.eligible(state(b,stock(204,101),target(204,110),stamp(a,100))));
         expect("D04 target replaced",!ready.eligible(state(b,stock(204,100),target(204,111),stamp(a,100))));
         var expired=standard(adjusted(b,26,1L,true,"stable",204L),stamp(a,100));

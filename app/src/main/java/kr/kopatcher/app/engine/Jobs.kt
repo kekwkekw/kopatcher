@@ -110,6 +110,21 @@ data class Job @JvmOverloads constructor(
         // Fail closed for the final installer check. An inaccessible lock is not a live job.
         @Synchronized fun alive(c:Context):Boolean=withStatus(c){it}
 
+        // Cancelling Android's dialog keeps READY resumable. Only an explicit
+        // discard may retire this exact output, never a newer job for the game.
+        @Synchronized fun discardPending(c: Context, expected: Job, current: GameUiState) =
+            withStatus(c) { active ->
+                check(!active && expected.eligible(current) && read(c, expected.game) == expected)
+                val file = expected.apk(c)
+                check(!Files.isSymbolicLink(file.parentFile!!.toPath()))
+                if (!Files.notExists(file.toPath(), LinkOption.NOFOLLOW_LINKS)) {
+                    check(file.isPlainFile())
+                    Files.delete(file.toPath())
+                }
+                Files.delete(path(c, expected.game).toPath())
+                swept = null
+            }
+
         // Re-read under the worker lock. Never replace a valid record or treat an
         // I/O exception as malformed JSON. A backup is private to this game.
         @Synchronized fun repairRecord(c: Context, game: String) = withStatus(c) { active ->

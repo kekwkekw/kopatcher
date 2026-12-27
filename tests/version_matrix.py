@@ -125,6 +125,7 @@ public class JSONObject {
     public String getString(String k) { return (String)fields.get(k); }
     public String optString(String k) { return (String)fields.getOrDefault(k,""); }
     public long getLong(String k) { return (Long)fields.get(k); }
+    public long optLong(String k,long fallback) { return (Long)fields.getOrDefault(k,fallback); }
     public int getInt(String k) { return Math.toIntExact(getLong(k)); }
     public boolean getBoolean(String k) { return (Boolean)fields.get(k); }
     public JSONObject getJSONObject(String k) { return (JSONObject)fields.get(k); }
