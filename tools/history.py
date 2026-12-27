@@ -2,9 +2,9 @@
 import argparse,json,hashlib,re
 from pathlib import Path
 if __package__:
-    from .verify import read_signed, verify_archive
+    from .verify import read_signed, verify_archive, source_kind
 else:
-    from verify import read_signed, verify_archive
+    from verify import read_signed, verify_archive, source_kind
 
 def digest(p):return hashlib.sha256(p.read_bytes()).hexdigest()
 def record(feed,artifact,source,base,folder,stage):
@@ -32,7 +32,7 @@ def record(feed,artifact,source,base,folder,stage):
             if dll is None or mvid not in dll:raise ValueError('Module ID absent in assembly')
     path=folder/stage/scope/d['channel']/(str(d['serial'])+'.json')
     data=(json.dumps(dict(stage=stage,sourceBase=base,sourceFile=source.name,sourceSha256=source_sha,
-             artifact=artifact.name,metadata=d,signed=env),ensure_ascii=False,indent=2)+'\n').encode()
+             sourceKind=source_kind(source.name, source_sha, d), artifact=artifact.name,metadata=d,signed=env),ensure_ascii=False,indent=2)+'\n').encode()
     path.parent.mkdir(parents=True,exist_ok=True)
     if path.exists():
         # A Windows checkout may normalize the JSON record's line endings.

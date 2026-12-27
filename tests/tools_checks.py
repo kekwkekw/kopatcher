@@ -157,6 +157,21 @@ class ReleaseChecks(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, f'minimum {floor - 1} below catalog floor {floor}'):
                 self.build('--minimum', str(floor - 1), edition=edition)
 
+    def test_live_floor(self):
+        info = self.build()
+        game = next(g for g in json.loads((verify.ASSETS / 'catalog.json').read_bytes())['games']
+                    if g['id'] == EDITION)
+        with self.assertRaises(ValueError):
+            verify.check_mod_files({**info, 'minPatcher': 27}, game)
+
+    def test_mod_input_kind(self):
+        info = self.build()
+        history.record(self.mod_feed, self.archive, self.input / DLL, 'a'*40, self.root / 'history', 'released')
+        record = self.root / 'history/released' / EDITION / 'stable/1.json'
+        self.assertEqual(json.loads(record.read_bytes())['sourceKind'], 'build-input')
+        self.assertEqual(verify.check_all_channels(self.root), 2)
+        self.assertEqual(verify.source_kind('renamed.bin',info['files'][DLL],info), 'build-input')
+
     def test_auto_mvid(self):
         with self.assertRaisesRegex(ValueError, 'moduleId does not match DLL MVID'):
             self.build('--module-id', str(uuid.UUID(int=1)))
@@ -317,6 +332,7 @@ class ReleaseChecks(unittest.TestCase):
         path = self.root / 'history/released/patcher/stable/1.json'
         doc = json.loads(path.read_bytes())
         self.assertEqual(doc['sourceFile'], source.name)
+        self.assertEqual(doc['sourceKind'], 'source')
         self.assertEqual(doc['sourceSha256'], hashlib.sha256(source.read_bytes()).hexdigest())
         self.assertEqual(verify.check_all_channels(self.root), 2)
         path.write_bytes(path.read_bytes().replace(b'\n', b'\r\n'))
@@ -341,10 +357,34 @@ class ReleaseChecks(unittest.TestCase):
                        artifact=self.apk.name, sourceFile=self.apk.name, sourceSha256=info['sha256'])
             (folder / f'{serial}.json').write_bytes(json.dumps(doc).encode())
             if serial < 7:
+                # Test the legacy source exceptions independently of live rollback checks.
+                self.apk_feed.write_bytes(json.dumps(envelope).encode())
                 self.assertEqual(verify.check_all_channels(self.root), serial - 3)
             else:
                 with self.assertRaises(ValueError):
                     verify.check_all_channels(self.root)
+
+    def test_serial_and_payload(self):
+        self.sign()
+        first = self.apk_feed.read_bytes()
+        self.sign()
+        latest = self.apk_feed.read_bytes()
+        source = self.root / 'source.zip'
+        source.write_bytes(b'fixture')
+        self.record(source)
+        self.apk_feed.write_bytes(first)
+        with self.assertRaisesRegex(ValueError, 'behind released history'):
+            verify.check_all_channels(self.root)
+        info = json.loads(base64.b64decode(json.loads(latest)['payload']))
+        raw = json.dumps({**info, 'summary': 'conflict'}).encode()
+        sig = self.key.sign(raw, padding.PKCS1v15(), hashes.SHA256())
+        self.apk_feed.write_text(json.dumps(dict(payload=base64.b64encode(raw).decode(),
+                                                 signature=base64.b64encode(sig).decode())))
+        with self.assertRaisesRegex(ValueError, 'conflicts with released serial'):
+            verify.check_all_channels(self.root)
+        self.apk_feed.write_bytes(latest)
+        self.sign()
+        self.assertEqual(verify.check_all_channels(self.root), 2)
 
     def test_expiry(self):
         info = self.build()

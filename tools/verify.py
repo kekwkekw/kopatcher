@@ -46,6 +46,7 @@ def read_signed(feed):
 
 
 def check_mod_files(info, game, strict_catalog_files=False):
+    check(info['minPatcher'] >= game.get('minPatcher', 24))
     files = info['files']
     check(isinstance(files, dict) and all(is_safe_mod_path(name) for name in files))
     check(game['dllPath'] in files)
@@ -107,11 +108,19 @@ def check_live_schema(info, relative, games):
         check(all(SHA256_RE.fullmatch(sha) for sha in info['files'].values()))
 
 
+def source_kind(name, sha, info):
+    if sha in info.get('files', {}).values() or Path(name).suffix.lower() == '.dll':
+        return 'build-input'
+    return 'source'
+
+
 def check_record(record, info, relative):
     check(record['stage'] == 'released' and record['metadata'] == info)
     scope = 'patcher' if info.get('type') == 'patcher' else info['edition']
     check(relative == Path(scope) / info['channel'] / f"{info['serial']}.json")
     check(SHA256_RE.fullmatch(record['sourceSha256']))
+    if 'sourceKind' in record:
+        check(record['sourceKind'] == source_kind(record['sourceFile'], record['sourceSha256'], info))
     if relative.as_posix() not in ('patcher/stable/5.json', 'patcher/stable/6.json'):
         check(record['sourceFile'] != record['artifact'] and record['sourceSha256'] != info['sha256'])
 
@@ -123,6 +132,7 @@ def check_all_channels(root: Path = None, warn_days: int = 45) -> int:
     games = {g['id']: g for g in json.loads((assets / 'catalog.json').read_bytes())['games']}
     now = time.time()
     count = 0
+    current = {}
     for directory, live in ((root / 'channels', True), (root / 'history/released', False)):
         for path in sorted(directory.rglob('*.json')):
             relative = path.relative_to(directory)
@@ -130,13 +140,22 @@ def check_all_channels(root: Path = None, warn_days: int = 45) -> int:
                 doc = json.loads(path.read_bytes())
                 info = signed_payload(doc if live else doc['signed'], key)
                 check_header(info, now, live)
+                channel = ('patcher' if info.get('type') == 'patcher' else info['edition'], info['channel'])
                 if live:
                     check_live_schema(info, relative, games)
+                    current[channel] = info
                     remaining = info['expires'] - now
                     if remaining < warn_days * 86400:
                         print(f'::warning::{path.relative_to(root)} expires in {remaining / 86400:.1f} days')
                 else:
                     check_record(doc, info, relative)
+                    # A live release may precede its journal entry. Never go backwards.
+                    offer = current.get(channel)
+                    if offer is not None:
+                        if offer['serial'] < info['serial']:
+                            raise ValueError('Live serial behind released history')
+                        if offer['serial'] == info['serial'] and offer != info:
+                            raise ValueError('Live payload conflicts with released serial')
             except (KeyError, TypeError, ValueError) as exc:
                 raise ValueError(f'{path}: {exc}') from exc
             count += 1
