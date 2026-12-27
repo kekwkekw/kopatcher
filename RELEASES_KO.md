@@ -6,9 +6,9 @@
 
 ## 모드 ZIP의 위치와 GitHub Latest
 
-패치기 자체 APK와 `channels/patcher/stable.json`, 게임별 `channels/{stable,beta}/<판본>.json`과 이력은 KoPatcher에서 관리합니다. [패치기 Latest](https://github.com/kekwkekw/kopatcher/releases/latest)는 정식 APK 전용입니다. 게임의 번역 CDN은 독립적으로 갱신합니다.
+패치기 자체 APK와 `channels/patcher/stable.json`, 게임별 `channels/{stable,beta}/<판본>.json`과 이력은 KoPatcher에서 관리합니다. [패치기 Latest](https://github.com/kekwkekw/kopatcher/releases/latest)는 정식 패치기 릴리스를 가리킵니다. 2.3.0 릴리스에는 APK와 대응 소스 ZIP이 있습니다. 게임의 번역 CDN은 독립적으로 갱신합니다.
 
-**이행 상태** · 공개 패치기 2.2.1까지는 모든 설치용 ZIP을 KoPatcher에서만 찾습니다. 아래는 B안 적용판의 규칙입니다. 코드 병합만으로 공개 자산이나 목록이 이동하지 않습니다.
+**KoPatcher 2.3.0부터** 아래 시작 버전 이상의 모드 ZIP을 게임별 저장소에서 먼저 찾습니다. 2.2.1 이하에서는 계속 KoPatcher의 호환 릴리스를 사용합니다.
 
 | 판본 | 게임 저장소 | 적용 시작 버전 | 태그 |
 |---|---|---|---|
@@ -19,15 +19,13 @@
 - 파일명은 `<태그>.zip`입니다. 설치·갱신·복구 모두 서명된 해시 기준 캐시를 먼저 검사합니다. 적용 버전부터 게임 저장소가 HTTP 404를 돌려준 경우에만 KoPatcher의 같은 태그·파일명으로 다시 요청합니다. 403, 시간 초과, 경로 위반, 파일 손상, 서명·해시 오류는 대체 조건이 아닙니다. 다른 버전이나 다른 채널로 넘어가지 않습니다.
 - 2.2.1 지원 중에는 **새 버전도 반드시 두 곳에 같은 파일을 게시**합니다. 안정판과 시험판 모두 적용합니다. 같은 태그를 공유하면 바이트도 같아야 합니다. 예전 태그 및 자산은 보존합니다. 병행 게시 종료는 구형 앱의 복구와 최소 지원 버전을 별도로 결정한 뒤 진행합니다.
 
-### 공개 승인 후 최초 전환
+### 2.3.0 전환 기록
 
-1. 현재 공개 ZIP과 서명 목록을 `tools/mod_plan.py`에 넘겨 목적지 두 곳을 확인합니다. 이 명령은 서명과 파일을 확인하고 URL만 출력합니다.
-2. LilyMod 0.7.5는 [기존 소스 릴리스](https://github.com/kekwkekw/lilyange-ko/releases/tag/LilyMod-Android-ko-v0.7.5)에 설치 ZIP을 **추가**합니다. 기존 소스 ZIP은 보존합니다. GCCanvas 1.0.13은 [기록한 소스 커밋](history/released/girlscreation-r18/stable/5.json)에서 Android 전용 태그를 만들고 `--latest=false`로 게시합니다. `gccanvas-v*` PC 태그, PC Latest와 데이터 포인터는 유지합니다.
-3. 양쪽의 각 설치 ZIP을 공개 URL로 받아 동일한 서명 목록과 대조합니다. 기존 파일이 있으면 일치 여부만 확인합니다. 다르면 중단하고 태그를 이동하거나 파일을 덮어쓰지 않습니다. 이때 버전·해시·호환 범위가 같으므로 채널 재서명이나 순번 증가는 필요 없습니다.
-4. 실제 첫 경로에서 받는 것을 확인한 뒤 [패치기 자체 배포 절차](OPERATIONS_D_KO.md)에 따라 **새 버전·새 코드**로 APK를 공개합니다. APK, 해당 소스와 고지를 연결하고 마지막에 자체 서명 목록을 갱신합니다. 2.2.1 APK는 그대로 둡니다.
+[리리안제 0.7.5](https://github.com/kekwkekw/lilyange-ko/releases/tag/LilyMod-Android-ko-v0.7.5)는 기존 소스 릴리스에 설치 ZIP을 추가했습니다. [걸크리R 1.0.13](https://github.com/kekwkekw/gctrans/releases/tag/GCCanvas-Android-ko-v1.0.13)은 [배포 이력의 소스 커밋](history/released/girlscreation-r18/stable/5.json)을 기준으로 Android 전용 태그를 사용합니다. PC판 태그와 Latest는 그대로 유지합니다. 기존과 같은 설치 파일을 두 곳에 게시해 모드 버전·해시·호환 범위를 유지했습니다. 패치기 자체 업데이트는 [별도 절차](OPERATIONS_D_KO.md)를 따릅니다.
 
-### 이후 출시와 장애 대응
+### 새 버전 병행 게시와 장애 대응
 
+- `tools/mod_plan.py`에 설치 ZIP과 서명 목록을 넘겨 두 게시 경로를 확인합니다. 이 도구는 서명과 파일을 확인하고 URL을 출력합니다.
 - 게임 저장소의 검증한 소스 커밋에 해당 태그를 둡니다. 새 Android 전용 릴리스는 `gh release create <태그> <ZIP> --repo <게임-저장소> --verify-tag --latest=false`를 사용합니다. 리리안제 정식 소스와 함께 게시할 때는 [LilyMod 절차](https://github.com/kekwkekw/lilyange-ko/blob/main/docs/UPDATE_PIPELINE_KO.md)를 따릅니다. 기존 릴리스에는 `gh release upload <태그> <ZIP> --repo <게임-저장소>`로 누락 파일만 추가합니다.
 - KoPatcher의 새 호환 릴리스에는 항상 `gh release create <태그> <같은-ZIP> --repo kekwkekw/kopatcher --latest=false`를 사용합니다. 초안 공개 시에도 최신 지정은 끕니다. 양쪽 공개 확인 후에만 새 서명 목록과 이력을 반영합니다. 두 저장소에서 태그 이름은 같고 커밋은 각 저장소 기준입니다.
 - 게시 전후 및 채널 갱신 후에 Latest와 해당 태그의 공개 자산을 확인합니다. KoPatcher Latest는 현재 정식 APK, gctrans Latest는 PC판이어야 합니다. 다른 출시와 겹치지 않았는지 확인한 뒤 오지정된 경우에만 `gh release edit <정상-태그> --repo <저장소> --latest`로 되돌립니다. Latest 복원에는 재서명이 필요 없습니다.
