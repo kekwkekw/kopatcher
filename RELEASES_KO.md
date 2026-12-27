@@ -69,8 +69,10 @@ python tools/mod_plan.py STAGING/stable/lilyange-r18.json DIST/LilyMod-Android-k
 
 원본 호환 코드만 갱신할 때는 아래 예시처럼 `--from-zip`으로 공개 ZIP을 그대로 읽어 목록 순번을 올립니다. ZIP의 SHA-256은 유지됩니다. 유지할 코드와 차단 목록도 함께 지정합니다.
 
+이 예시에서는 원본 코드의 최솟값이 204이므로 `--min-source-code`를 생략합니다. 원본 버전 하한은 204로, 리리안제의 최소 패치기 코드는 26으로 유지됩니다. `--min-source-code`나 `--block-code`를 명시하거나 ZIP의 파일 목록이 `allowedFiles`와 다르면 `--minimum`을 30 이상으로 지정해야 합니다.
+
 ```
-python tools/publish.py --edition lilyange-r18 --version 0.7.5 --code 204 --code 206 --code 207 --min-source-code 204 --unity 2021.3.43f1 --from-zip DIST/LilyMod-Android-ko-v0.7.5.zip --output DIST --feeds STAGING --summary "원본 호환 범위 갱신"
+python tools/publish.py --edition lilyange-r18 --version 0.7.5 --code 204 --code 206 --code 207 --unity 2021.3.43f1 --from-zip DIST/LilyMod-Android-ko-v0.7.5.zip --output DIST --feeds STAGING --summary "원본 호환 범위 갱신"
 ```
 
 ## 변경에 따른 확인 범위
