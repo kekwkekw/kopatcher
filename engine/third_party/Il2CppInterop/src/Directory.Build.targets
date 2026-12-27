@@ -1,0 +1,10 @@
+<Project>
+  <PropertyGroup>
+    <PathMap>$(MSBuildThisFileDirectory)=d:\GC_Android\repos\LemonManager\out\engine\sources\Il2CppInterop\22d3804f6f492ff1678b703339bcf7f46e4dfb71\,$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..\artifacts'))=d:\GC_Android\kopatcher\out\engine\artifacts</PathMap>
+  </PropertyGroup>
+  <Target Name="EmbedGeneratedBuildFiles" BeforeTargets="CoreCompile" DependsOnTargets="GenerateAssemblyInfo;GenerateTargetFrameworkMonikerAttribute;GenerateGlobalUsings">
+    <ItemGroup>
+      <EmbeddedFiles Include="$(GeneratedGlobalUsingsFile);$(TargetFrameworkMonikerAssemblyAttributesPath);$(GeneratedAssemblyInfoFile)" />
+    </ItemGroup>
+  </Target>
+</Project>

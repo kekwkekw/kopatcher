@@ -7,7 +7,7 @@
 Android의 원본 게임을 읽어 별도 한글판을 기기에서 만드는 설치기입니다. 원본 게임·계정·저장 데이터는 배포하지 않습니다.
 
 > **KoPatcher 및 공식 배포 모드는 무료 오픈소스입니다.** 공식 배포처는 <https://github.com/kekwkekw/kopatcher>입니다.
-> GitHub Releases에는 패치기 APK(`kopatcher-v*`)와 게임별 모드 ZIP이 함께 게시됩니다. **패치기 APK만 직접 설치하세요.** 게임 모드는 패치기가 자동으로 내려받습니다.
+> GitHub Releases에는 패치기 APK(`kopatcher-v*`)와 기존 버전 호환용 모드 ZIP이 함께 표시될 수 있습니다. **패치기 APK만 직접 설치하세요.** 게임 모드는 패치기가 자동으로 내려받습니다.
 
 ## 설치와 업데이트
 
@@ -52,4 +52,4 @@ Android의 원본 게임을 읽어 별도 한글판을 기기에서 만드는 �
 
 KoPatcher 코드는 [Apache-2.0](LICENSE)으로 배포합니다. KoPatcher 브랜드, E5-1 아이콘, 오리지널 캐릭터·UI 아트와 공식 서명 키에 대한 권리는 kekwkekw가 별도로 유보합니다. [권리 및 배포 고지](NOTICE)와 [서드파티 목록](THIRD_PARTY_LICENSES/THIRD_PARTY_NOTICES.md)을 참조하세요.
 
-Il2CppInterop에는 [LGPL-3.0-only](THIRD_PARTY_LICENSES/LGPL-3.0.txt)가 적용됩니다. 생성기 수정 사항과 DLL 교체 방법은 [빌드 안내](engine/patches/README.md)에 있습니다.
+Il2CppInterop에는 [LGPL-3.0-only](THIRD_PARTY_LICENSES/LGPL-3.0.txt)가 적용됩니다. [Common·수정된 Generator 전체 소스](engine/third_party/Il2CppInterop/src)를 제공합니다. 재빌드와 DLL 교체 방법은 [빌드 안내](engine/patches/README.md)에 있습니다.

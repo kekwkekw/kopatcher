@@ -47,7 +47,9 @@ Il2CppInterop.Common, Il2CppInterop.Generator 1.5.3, Il2CppInterop.Runtime
 and Il2CppInterop.HarmonySupport are dynamically loaded DLLs licensed under
 LGPL-3.0-only. The Pass16 single-thread modification shipped in
 Il2CppInterop.Generator.dll is available under LGPL-3.0-only in
-engine/patches/pass16.patch. See engine/patches/README.md for rebuild and
+engine/patches/pass16.patch. Full Common and modified Generator source:
+engine/third_party/Il2CppInterop/src in https://github.com/kekwkekw/kopatcher
+at the corresponding source revision. See engine/patches/README.md for rebuild and
 replacement instructions and THIRD_PARTY_LICENSES/LGPL-3.0.txt for the full
 license text.
 

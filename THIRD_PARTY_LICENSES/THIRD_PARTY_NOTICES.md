@@ -23,7 +23,7 @@
 | --- | --- | --- |
 | [LemonLoader.Patcher.Core](LemonLoader-NOTICE.txt) (Jitsu) | 2.1.0, `a153ae83f057d0b5a556c4d2c715bdfb51372466` | Apache-2.0 |
 | [Cpp2IL@37faddb862c2c53a77a7cace38b900b2710400ed](https://github.com/SamboyCoding/Cpp2IL/tree/37faddb862c2c53a77a7cace38b900b2710400ed) | Cpp2IL.Core, LibCpp2IL, WasmDisassembler 2022.1.0 및 StableNameDotNet 0.1.0 | MIT |
-| [Il2CppInterop](https://github.com/BepInEx/Il2CppInterop/tree/22d3804f6f492ff1678b703339bcf7f46e4dfb71) | Il2CppInterop.Common 1.5.3, Il2CppInterop.Generator 1.5.3 및 [Pass16 수정](../engine/patches/pass16.patch) | [LGPL-3.0-only](LGPL-3.0.txt) |
+| [Il2CppInterop](../engine/third_party/Il2CppInterop/src) | Il2CppInterop.Common 1.5.3, Il2CppInterop.Generator 1.5.3 및 [Pass16 수정](../engine/patches/pass16.patch) | [LGPL-3.0-only](LGPL-3.0.txt) |
 | [AsmResolver](https://github.com/Washi1337/AsmResolver/tree/7947c98dafd694d06b700e4ce54931a1f3c6eb6c) | 6.0.1 (DotNet, PE, PE.File 포함) | MIT |
 | [AssetRipper.Primitives](https://github.com/AssetRipper/AssetRipper.Primitives) 및 [AssetRipper.CIL](https://github.com/AssetRipper/AssetRipper.CIL) | 각각 3.2.0, 1.3.2 | MIT |
 | [Disarm](https://github.com/SamboyCoding/Disarm/tree/9f2061e964875002deab31259b8c892ddf1f25ce) | 2022.1.0-master.117 | MIT |
@@ -33,7 +33,7 @@
 | [QuestPatcher.Axml](https://github.com/Lauriethefish/QuestPatcher) | 1.0.0 | Zlib |
 | [.NET Runtime](https://github.com/dotnet/runtime) 및 Microsoft.Extensions | CoreCLR, JIT, 네이티브 라이브러리, `host_runtime_contract.h`, 기본 클래스 라이브러리 및 확장 모듈 (11.0.0-dev, Logging.Abstractions 6.0.3) | MIT |
 
-Il2CppInterop DLL은 실행 중 동적으로 불러옵니다. KoPatcher의 `Il2CppInterop.Generator.dll`은 병렬 처리가 꺼졌을 때 Pass16 검사를 호출 스레드에서 실행합니다. 이 수정도 LGPL-3.0-only로 제공합니다. [원본 소스에 적용할 패치](../engine/patches/pass16.patch)와 [직접 서명하는 APK의 DLL 빌드 및 교체 방법](../engine/patches/README.md)을 참조하세요.
+Il2CppInterop DLL은 실행 중 동적으로 불러옵니다. KoPatcher의 `Il2CppInterop.Generator.dll`은 병렬 처리가 꺼졌을 때 Pass16 검사를 호출 스레드에서 실행합니다. 이 수정도 LGPL-3.0-only로 제공합니다. [수정이 반영된 전체 소스](../engine/third_party/Il2CppInterop/src)와 [변경 내역](../engine/patches/pass16.patch)와 [직접 서명하는 APK의 DLL 빌드 및 교체 방법](../engine/patches/README.md)을 참조하세요.
 
 ## 번들 로더
 
