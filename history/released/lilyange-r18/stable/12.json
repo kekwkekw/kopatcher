@@ -1,0 +1,39 @@
+{
+  "stage": "released",
+  "sourceBase": "bdc1c9a9a4db6ce70008cb7fd79af4b569a815f4",
+  "sourceFile": "LilyMod-0.7.7-source.zip",
+  "sourceSha256": "ccee040b0818b580ac5282d1210ea0952ce2e1e61c05ba9d832ba730b224aeda",
+  "sourceKind": "source",
+  "artifact": "LilyMod-Android-ko-v0.7.7.zip",
+  "metadata": {
+    "abi": "arm64-v8a",
+    "bytes": 29083301,
+    "channel": "stable",
+    "edition": "lilyange-r18",
+    "enabled": true,
+    "expires": 1830016812,
+    "files": {
+      "Mods/LilyMod.dll": "59175c864fd559d4be6864963e47270a5d6cddda6cf565e71ff4cd8a31796a00",
+      "UserData/LilyMod/THIRD_PARTY_LICENSES/NotoSansKR-OFL.txt": "7f41e0ee3b8ae2cc2ee7c905ad5556b4db13277e799474b0ead50df7350096b5",
+      "UserData/LilyMod/cache/fonts/NotoSansKR-Regular.ttf": "9db318b65ee9c575a43e7efd273dbdd1afef26e467eea3e1073a50e1a6595f6d"
+    },
+    "issued": 1798480812,
+    "loaderSha": "e098b943b4f83baf219e9ce330be2aa0bc7c69e019f4968ee362bfb7aaee8506",
+    "minPatcher": 26,
+    "moduleId": "57256050-9762-46fd-8ebf-9838ba283315",
+    "schema": 1,
+    "serial": 12,
+    "sha256": "2f4fac12db69778aba30b36c5ea75384ec33c1e2718336a9a438417cd484cae3",
+    "sourceCodes": [
+      204,
+      206
+    ],
+    "summary": "성도 장 제목과 스토리 회차 표시, 미션·개방 확인창의 줄바꿈을 수정했습니다. 적 스킬·도감·상점 등 번역을 확대하고 번역 서버의 일시 오류 안내를 개선했습니다.",
+    "unity": "2021.3.43f1",
+    "version": "0.7.7"
+  },
+  "signed": {
+    "payload": "eyJhYmkiOiJhcm02NC12OGEiLCJieXRlcyI6MjkwODMzMDEsImNoYW5uZWwiOiJzdGFibGUiLCJlZGl0aW9uIjoibGlseWFuZ2UtcjE4IiwiZW5hYmxlZCI6dHJ1ZSwiZXhwaXJlcyI6MTgzMDAxNjgxMiwiZmlsZXMiOnsiTW9kcy9MaWx5TW9kLmRsbCI6IjU5MTc1Yzg2NGZkNTU5ZDRiZTY4NjQ5NjNlNDcyNzBhNWQ2Y2RkZGE2Y2Y1NjVlNzFmZjRjZDhhMzE3OTZhMDAiLCJVc2VyRGF0YS9MaWx5TW9kL1RISVJEX1BBUlRZX0xJQ0VOU0VTL05vdG9TYW5zS1ItT0ZMLnR4dCI6IjdmNDFlMGVlM2I4YWUyY2MyZWU3YzkwNWFkNTU1NmI0ZGIxMzI3N2U3OTk0NzRiMGVhZDUwZGY3MzUwMDk2YjUiLCJVc2VyRGF0YS9MaWx5TW9kL2NhY2hlL2ZvbnRzL05vdG9TYW5zS1ItUmVndWxhci50dGYiOiI5ZGIzMThiNjVlZTljNTc1YTQzZTdlZmQyNzNkYmRkMWFmZWYyNmU0NjdlZWEzZTEwNzNhNTBlMWE2NTk1ZjZkIn0sImlzc3VlZCI6MTc5ODQ4MDgxMiwibG9hZGVyU2hhIjoiZTA5OGI5NDNiNGY4M2JhZjIxOWU5Y2UzMzBiZTJhYTBiYzdjNjllMDE5ZjQ5NjhlZTM2MmJmYjdhYWVlODUwNiIsIm1pblBhdGNoZXIiOjI2LCJtb2R1bGVJZCI6IjU3MjU2MDUwLTk3NjItNDZmZC04ZWJmLTk4MzhiYTI4MzMxNSIsInNjaGVtYSI6MSwic2VyaWFsIjoxMiwic2hhMjU2IjoiMmY0ZmFjMTJkYjY5Nzc4YWJhMzBiMzZjNWVhNzUzODRlYzMzYzFlMjcxODMzNmE5YTQzODQxN2NkNDg0Y2FlMyIsInNvdXJjZUNvZGVzIjpbMjA0LDIwNl0sInN1bW1hcnkiOiLshLHrj4Qg7J6lIOygnOuqqeqzvCDsiqTthqDrpqwg7ZqM7LCoIO2RnOyLnCwg66+47IWYwrfqsJzrsKkg7ZmV7J247LC97J2YIOykhOuwlOq/iOydhCDsiJjsoJXtlojsirXri4jri6QuIOyggSDsiqTtgqzCt+uPhOqwkMK37IOB7KCQIOuTsSDrsojsl63snYQg7ZmV64yA7ZWY6rOgIOuyiOyXrSDshJzrsoTsnZgg7J287IucIOyYpOulmCDslYjrgrTrpbwg6rCc7ISg7ZaI7Iq164uI64ukLiIsInVuaXR5IjoiMjAyMS4zLjQzZjEiLCJ2ZXJzaW9uIjoiMC43LjcifQ==",
+    "signature": "dIqRosg8CoA7XeeZrVdB6gYQfaV7Gdlbxx4suuSKdio9UZt2OO8fUs/+ojG/UR24dZZojZTGj+p7XyIfovrWS+mfRGQUwuwO1pShBrZCIHKNH7uk+0RqSY8bPyqvJ1D62RfmUxgksM0qBrvM0czkB+lq06mk8Ur60QKwaSECT/2rZ7FgCmh3zu3D4RGGNzC1IzWSuBgAprp6GCURru8Id05Fn5Uhti7I7id/ta1XYeEBSoaDFxvYHX5/8Farv+aJcLovucVaSZUz8Afqeddo/oNOfQIQVZnBv0uP9Eacnkl4ZsSguMHlxsuKePf4+RDvQXvDQ0EtYQbSMLZdolJKf/M0+8dmEHVVWRvEFAO5WcRybeAc+WvRzoo62dDOCdINDDBirxpgd4+2RFkZWlU6rU4dOtRw7OxOTq5UH96F8vXx3sIdwdKRNVQOaAZQ/EZte8VNEnxqM+h2OPqgZEOLUrp2OcFK3m6TINoz7JVX+VDlBJaY2/KI0l0FJTyuyDU5"
+  }
+}
