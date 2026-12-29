@@ -235,7 +235,7 @@ def main():
     fixture.extend(gc[k] for k in ("loaderSha", "dllPath", "dllSha", "modSha", "sourceCert", "sourcePackage", "targetPackage", "targetAppName", "artifact"))
     with tempfile.TemporaryDirectory() as sandbox:
         tmp = Path(sandbox)
-        runs = [(32, [])]
+        runs = [("current", [])]
         if args.gc_migration:
             migration_fixtures(tmp, args.gc_migration)
             fixture.append("--gc-migration")

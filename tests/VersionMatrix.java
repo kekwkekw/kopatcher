@@ -3,6 +3,7 @@ import java.io.*;
 import java.nio.file.*;
 import java.util.*;
 import java.util.zip.*;
+import kr.kopatcher.app.BuildConfig;
 import kr.kopatcher.app.engine.Job;
 import kr.kopatcher.app.engine.UnityVersionReader;
 import kr.kopatcher.app.model.*;
@@ -107,8 +108,10 @@ class VersionMatrix {
             expect("G01 after combined installation -> "+decision(done), done.getCurrent());
             var blocked=standard(adjusted(b,client+1,END,true,"stable",204L),stamp(a,100));
             expectBlock("G02 next patcher required on code "+client,blocked);
-            String nextVersion=client==28?"2.1.4":client==29?"2.2.0":client==31?"2.3.0":"2.3.1";
-            String currentVersion=client==28?"2.1.3":client==29?"2.1.4":client==31?"2.2.1":"2.3.0";
+            String currentVersion=client==28?"2.1.3":client==29?"2.1.4":client==31?"2.2.1":BuildConfig.VERSION_NAME;
+            int patch=currentVersion.lastIndexOf('.')+1;
+            String nextVersion=client==28?"2.1.4":client==29?"2.2.0":client==31?"2.3.0":
+                currentVersion.substring(0,patch)+(Integer.parseInt(currentVersion.substring(patch))+1);
             var update=new PatcherRelease(4,client+1,nextVersion,"self",100,END,true,"test");
             var current=new PatcherRelease(3,client,currentVersion,"self",100,END,true,"test");
             var delayed=new FeedState(null,update,1,true,"");
@@ -520,7 +523,8 @@ class VersionMatrix {
 
     public static void main(String[] args) throws Exception {
         var f=Arrays.asList(args).iterator();
-        int code=Integer.parseInt(f.next());
+        String selected=f.next();
+        int code=selected.equals("current")?BuildConfig.VERSION_CODE:Integer.parseInt(selected);
         previous=code<30;
         ctx=new Context(new File(f.next()));
         loader=f.next();dll=f.next();signer=f.next();sourcePkg=f.next();targetPkg=f.next();app=f.next();
