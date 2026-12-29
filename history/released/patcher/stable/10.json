@@ -1,0 +1,27 @@
+{
+  "stage": "released",
+  "sourceBase": "862905ab77f1a592b97855a280dfa9f3327e8308",
+  "sourceFile": "KoPatcher-2.3.1-source.zip",
+  "sourceSha256": "163f44907269316ff77778d34b57d9d8a30bb40e3dfe9b9e3dc0a669fa90bac5",
+  "sourceKind": "source",
+  "artifact": "KoPatcher-v2.3.1.apk",
+  "metadata": {
+    "bytes": 56256801,
+    "channel": "stable",
+    "code": 33,
+    "enabled": true,
+    "expires": 1830064992,
+    "issued": 1798528992,
+    "package": "kr.kopatcher.app",
+    "schema": 1,
+    "serial": 10,
+    "sha256": "cba87619dd4e9cced0d1d24c90c6f25048ea5ebbf705585c19ae998883424181",
+    "summary": "게임 업데이트, 패치기 업데이트, 한글판 만들기 화면의 마스코트 일러스트를 교체했습니다.",
+    "type": "patcher",
+    "version": "2.3.1"
+  },
+  "signed": {
+    "payload": "eyJieXRlcyI6NTYyNTY4MDEsImNoYW5uZWwiOiJzdGFibGUiLCJjb2RlIjozMywiZW5hYmxlZCI6dHJ1ZSwiZXhwaXJlcyI6MTgzMDA2NDk5MiwiaXNzdWVkIjoxNzk4NTI4OTkyLCJwYWNrYWdlIjoia3Iua29wYXRjaGVyLmFwcCIsInNjaGVtYSI6MSwic2VyaWFsIjoxMCwic2hhMjU2IjoiY2JhODc2MTlkZDRlOWNjZWQwZDFkMjRjOTBjNmYyNTA0OGVhNWViYmY3MDU1ODVjMTlhZTk5ODg4MzQyNDE4MSIsInN1bW1hcnkiOiLqsozsnoQg7JeF642w7J207Yq4LCDtjKjsuZjquLAg7JeF642w7J207Yq4LCDtlZzquIDtjJAg66eM65Ok6riwIO2ZlOuptOydmCDrp4jsiqTsvZTtirgg7J2865+s7Iqk7Yq466W8IOq1kOyytO2WiOyKteuLiOuLpC4iLCJ0eXBlIjoicGF0Y2hlciIsInZlcnNpb24iOiIyLjMuMSJ9",
+    "signature": "NINRCMwUP/9cOTCsPPIpaeYjvRNHi/UVQXzf0Zv7vqGqnlnV3wn4mqHWfEe6CRXKznRB+afCftgVZSH4Wy4STo2ri652GQa3omooRf6jH02ALhtn0LAADlzRIbRNVMgOoDqKWLNtJQXvj2JiAQ1EmqlfmmXoaxYppf9HuP/s/o3H5/Lw6SXL7dd1HVdP8/qTs/A1CRi9WkBRFwYDbnej1itaIJQLxLUdfMs/sQOPPAjlG2hVoZRAQVaWjZ1vJGYIO9siojurrEmfIwfh3db1joeRk0NoJ2Afx6/cqXkn+sWnakBlyLP2erQPPm7WEcqb4wCQ+JwudT+yru20PLZCxnZJKRW7MQRYl4fWU3WsNibLTqrGU+qU/5f/WqxU6ak8N6xeXGQ1chNxpDqpT9lBI9wSEQ17sMP35gzeJ6oJNeyLdlYXycNEeBtVZbCWaGcG2bv+gy10shP6O3ybdpzc0vXvNryju4eLTXtKIeKCvMdDQnPAl4ePVrcqt5yuhYXj"
+  }
+}
