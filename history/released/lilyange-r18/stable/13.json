@@ -1,0 +1,39 @@
+{
+  "stage": "released",
+  "sourceBase": "ddfe8a76d6bb24140491e78af6c3740f65cb9c7b",
+  "sourceFile": "LilyMod-0.7.8-source.zip",
+  "sourceSha256": "e37f8a0a69867453cececeb95a86144eefbc5f17bec79981a47c94e4cf2a247d",
+  "sourceKind": "source",
+  "artifact": "LilyMod-Android-ko-v0.7.8.zip",
+  "metadata": {
+    "abi": "arm64-v8a",
+    "bytes": 29090126,
+    "channel": "stable",
+    "edition": "lilyange-r18",
+    "enabled": true,
+    "expires": 1830060811,
+    "files": {
+      "Mods/LilyMod.dll": "f57019703468db1ad08e7cad218360a83eaeb4c78c81700d28479b3fbe0bdc6b",
+      "UserData/LilyMod/THIRD_PARTY_LICENSES/NotoSansKR-OFL.txt": "7f14cb0c8f5d180bd4c0e6c0748b95a2298a089fe2601c0ef4752541ff0d99fe",
+      "UserData/LilyMod/cache/fonts/NotoSansKR-Regular.ttf": "9db318b65ee9c575a43e7efd273dbdd1afef26e467eea3e1073a50e1a6595f6d"
+    },
+    "issued": 1798524811,
+    "loaderSha": "e098b943b4f83baf219e9ce330be2aa0bc7c69e019f4968ee362bfb7aaee8506",
+    "minPatcher": 26,
+    "moduleId": "dc9c5d5e-acab-4f48-bb4c-63a76c92e561",
+    "schema": 1,
+    "serial": 13,
+    "sha256": "2161601fbc0a45b5b4f46d49e27452b0c23583d309b7549353fd67dc62278559",
+    "sourceCodes": [
+      204,
+      206
+    ],
+    "summary": "번역 서버 요청 제한 후 자동 복구와 이미지 표시 재시도를 개선했습니다. 변경 없는 파일의 중복 검사를 줄이고 손상된 이미지 목록 복구와 캐시 정리를 보완했습니다.",
+    "unity": "2021.3.43f1",
+    "version": "0.7.8"
+  },
+  "signed": {
+    "payload": "eyJhYmkiOiJhcm02NC12OGEiLCJieXRlcyI6MjkwOTAxMjYsImNoYW5uZWwiOiJzdGFibGUiLCJlZGl0aW9uIjoibGlseWFuZ2UtcjE4IiwiZW5hYmxlZCI6dHJ1ZSwiZXhwaXJlcyI6MTgzMDA2MDgxMSwiZmlsZXMiOnsiTW9kcy9MaWx5TW9kLmRsbCI6ImY1NzAxOTcwMzQ2OGRiMWFkMDhlN2NhZDIxODM2MGE4M2VhZWI0Yzc4YzgxNzAwZDI4NDc5YjNmYmUwYmRjNmIiLCJVc2VyRGF0YS9MaWx5TW9kL1RISVJEX1BBUlRZX0xJQ0VOU0VTL05vdG9TYW5zS1ItT0ZMLnR4dCI6IjdmMTRjYjBjOGY1ZDE4MGJkNGMwZTZjMDc0OGI5NWEyMjk4YTA4OWZlMjYwMWMwZWY0NzUyNTQxZmYwZDk5ZmUiLCJVc2VyRGF0YS9MaWx5TW9kL2NhY2hlL2ZvbnRzL05vdG9TYW5zS1ItUmVndWxhci50dGYiOiI5ZGIzMThiNjVlZTljNTc1YTQzZTdlZmQyNzNkYmRkMWFmZWYyNmU0NjdlZWEzZTEwNzNhNTBlMWE2NTk1ZjZkIn0sImlzc3VlZCI6MTc5ODUyNDgxMSwibG9hZGVyU2hhIjoiZTA5OGI5NDNiNGY4M2JhZjIxOWU5Y2UzMzBiZTJhYTBiYzdjNjllMDE5ZjQ5NjhlZTM2MmJmYjdhYWVlODUwNiIsIm1pblBhdGNoZXIiOjI2LCJtb2R1bGVJZCI6ImRjOWM1ZDVlLWFjYWItNGY0OC1iYjRjLTYzYTc2YzkyZTU2MSIsInNjaGVtYSI6MSwic2VyaWFsIjoxMywic2hhMjU2IjoiMjE2MTYwMWZiYzBhNDViNWI0ZjQ2ZDQ5ZTI3NDUyYjBjMjM1ODNkMzA5Yjc1NDkzNTNmZDY3ZGM2MjI3ODU1OSIsInNvdXJjZUNvZGVzIjpbMjA0LDIwNl0sInN1bW1hcnkiOiLrsojsl60g7ISc67KEIOyalOyyrSDsoJztlZwg7ZuEIOyekOuPmSDrs7XqtazsmYAg7J2066+47KeAIO2RnOyLnCDsnqzsi5zrj4Trpbwg6rCc7ISg7ZaI7Iq164uI64ukLiDrs4Dqsr0g7JeG64qUIO2MjOydvOydmCDspJHrs7Ug6rKA7IKs66W8IOykhOydtOqzoCDshpDsg4HrkJwg7J2066+47KeAIOuqqeuhnSDrs7XqtazsmYAg7LqQ7IucIOygleumrOulvCDrs7TsmYTtlojsirXri4jri6QuIiwidW5pdHkiOiIyMDIxLjMuNDNmMSIsInZlcnNpb24iOiIwLjcuOCJ9",
+    "signature": "sO3ybhgedIFEYpZ6gvfpFmrjGt2BTHaVKZ9ZO8E8fWG84jkFhOW4RWunEPpnhYaMaz7bTZVQGUcgG8pm5IBicaxYNaNOZh0IvRghhldJ3u8SksC44Cn27Y4CCqOAxtHe+pAcrx55ah7bb4IfVoKejiJpUjy1FJdCasZHFUCXneUCFRgax/P3sIzhfbtHOV1KHjTjjcVLwnWEZnrvRaftI1TpFCI/TJUhKWAeJF5J4+xzpJ3c5ujh1FNlWY+NwN0SEMQORaP2pIWr+CcgocEvumAmk7MPjFEGpwpw6Lnt7M5cB4oR31azZjYMJqKF4amV2RDJxS4ZATMPdh9YB997U6GBiPQNTNRuWvDzuj4I8W4WS+FkM4/H6hEMHB67TJbnV/VaOcCAfNDciNuu9nUKn4gYy6MzRy+pKAaMfCh81i1BwLPcQypnSYEl8mR9hx3H9EgwGIR5cld6RHZEEDGeryenVbtDgqOszR/wbhiMNBjwYdJySYNoGO+lg8xroCmd"
+  }
+}
