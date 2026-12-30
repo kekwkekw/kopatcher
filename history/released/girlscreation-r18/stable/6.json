@@ -1,0 +1,37 @@
+{
+  "stage": "released",
+  "sourceBase": "fd4662cacece2fe92f64daff81eccbdfe8c0ac07",
+  "sourceFile": "GCCanvas.dll",
+  "sourceSha256": "422ccddb45ad90d118c226a74fbcb889ba784521b0e4566a62e2723b6977ac34",
+  "sourceKind": "build-input",
+  "artifact": "GCCanvas-Android-ko-v1.0.14.zip",
+  "metadata": {
+    "abi": "arm64-v8a",
+    "bytes": 7579255,
+    "channel": "stable",
+    "edition": "girlscreation-r18",
+    "enabled": true,
+    "expires": 1830160537,
+    "files": {
+      "Mods/GCCanvas.dll": "422ccddb45ad90d118c226a74fbcb889ba784521b0e4566a62e2723b6977ac34"
+    },
+    "issued": 1798624537,
+    "loaderSha": "e098b943b4f83baf219e9ce330be2aa0bc7c69e019f4968ee362bfb7aaee8506",
+    "minPatcher": 28,
+    "moduleId": "936b5b6a-6c24-4d53-97e6-7ae47711de23",
+    "schema": 1,
+    "serial": 6,
+    "sha256": "786d957e83bbf55360ae691edfd6f33dddaf6f34c74b1015481e01f834c0e623",
+    "sourceCodes": [
+      144,
+      145
+    ],
+    "summary": "프레임 설정과 로딩 안정성, 가챠 미리보기와 수량 표시, 이미지 재시도 및 번역 동기화를 개선했습니다. 한국어 데이터 18판을 포함합니다.",
+    "unity": "6000.3.8f1",
+    "version": "1.0.14"
+  },
+  "signed": {
+    "payload": "eyJhYmkiOiJhcm02NC12OGEiLCJieXRlcyI6NzU3OTI1NSwiY2hhbm5lbCI6InN0YWJsZSIsImVkaXRpb24iOiJnaXJsc2NyZWF0aW9uLXIxOCIsImVuYWJsZWQiOnRydWUsImV4cGlyZXMiOjE4MzAxNjA1MzcsImZpbGVzIjp7Ik1vZHMvR0NDYW52YXMuZGxsIjoiNDIyY2NkZGI0NWFkOTBkMTE4YzIyNmE3NGZiY2I4ODliYTc4NDUyMWIwZTQ1NjZhNjJlMjcyM2I2OTc3YWMzNCJ9LCJpc3N1ZWQiOjE3OTg2MjQ1MzcsImxvYWRlclNoYSI6ImUwOThiOTQzYjRmODNiYWYyMTllOWNlMzMwYmUyYWEwYmM3YzY5ZTAxOWY0OTY4ZWUzNjJiZmI3YWFlZTg1MDYiLCJtaW5QYXRjaGVyIjoyOCwibW9kdWxlSWQiOiI5MzZiNWI2YS02YzI0LTRkNTMtOTdlNi03YWU0NzcxMWRlMjMiLCJzY2hlbWEiOjEsInNlcmlhbCI6Niwic2hhMjU2IjoiNzg2ZDk1N2U4M2JiZjU1MzYwYWU2OTFlZGZkNmYzM2RkZGFmNmYzNGM3NGIxMDE1NDgxZTAxZjgzNGMwZTYyMyIsInNvdXJjZUNvZGVzIjpbMTQ0LDE0NV0sInN1bW1hcnkiOiLtlITroIjsnoQg7ISk7KCV6rO8IOuhnOuUqSDslYjsoJXshLEsIOqwgOyxoCDrr7jrpqzrs7TquLDsmYAg7IiY65+JIO2RnOyLnCwg7J2066+47KeAIOyerOyLnOuPhCDrsI8g67KI7JetIOuPmeq4sO2ZlOulvCDqsJzshKDtlojsirXri4jri6QuIO2VnOq1reyWtCDrjbDsnbTthLAgMTjtjJDsnYQg7Y+s7ZWo7ZWp64uI64ukLiIsInVuaXR5IjoiNjAwMC4zLjhmMSIsInZlcnNpb24iOiIxLjAuMTQifQ==",
+    "signature": "jBCM9RYJMpDOKdhhmf2FVDME8JiKCNQQL5+fnCyJZWOFiDogcUgQwAtl79zSUANqJsz7LOjysHU1XShjRjevkR4A1k1fGAk2yl/0dVHNCM4aotjtCMwtiyZ+g0aZQMDm+e0QpZK/4Feikd0cpxiRxq/U0r5FJz75IMkCkUfNCUCkVDtpI7HdbggM8TiXwP3x/T2Lmua+6hbsBnFxEpzw7JdbBud+SGhABLzurKfCD2kUQDXMQOiewE5rD+cX0TtEzyiE4l5Klz1cslgTuVKNkQM4/OdncrA8tj4nAz0X2QGkiNetnAvpuU+VIDEKoSkLVfmzzGVC6TytqZIUzCz023uld5srVfWmhNj4avA40dP/t3l31AYV1OM0+IhfjtHKSgWcqifZeE22UbwSDlThAKBbI9CkBw1vol84oFXC67iR90TV9LoHjQ8+WfxkqMWkxryba24az7mvJQoleTKbKtqVQw0chh+D72biVeRGXZ0K49bVhoNvc+e3J3Axhaj6"
+  }
+}
