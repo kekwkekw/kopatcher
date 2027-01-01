@@ -1,0 +1,37 @@
+{
+  "stage": "released",
+  "sourceBase": "aaed70b34d7830d4ea6eec2ac70378d3062aa519",
+  "sourceFile": "GCCanvas.dll",
+  "sourceSha256": "23a1c923234cd9ba330e76bb33ff619ac54f0630104223f4bc600848c45ee1b2",
+  "sourceKind": "build-input",
+  "artifact": "GCCanvas-Android-ko-v1.0.15.zip",
+  "metadata": {
+    "abi": "arm64-v8a",
+    "bytes": 7586654,
+    "channel": "stable",
+    "edition": "girlscreation-r18",
+    "enabled": true,
+    "expires": 1830340036,
+    "files": {
+      "Mods/GCCanvas.dll": "23a1c923234cd9ba330e76bb33ff619ac54f0630104223f4bc600848c45ee1b2"
+    },
+    "issued": 1798804036,
+    "loaderSha": "e098b943b4f83baf219e9ce330be2aa0bc7c69e019f4968ee362bfb7aaee8506",
+    "minPatcher": 28,
+    "moduleId": "9c2dfb1b-05b5-4795-ba90-df823bdb651b",
+    "schema": 1,
+    "serial": 7,
+    "sha256": "d5547b9efde06779a5e5381ff2fd75d4d0ed843e886ee33bad1ca6fb31312efa",
+    "sourceCodes": [
+      144,
+      145
+    ],
+    "summary": "가챠 제목과 전투 스킬 설명의 줄바꿈을 개선하고 배속 버튼 겹침과 미션 배너 한글 표시 누락을 보완했습니다. 한국어 데이터 18판을 유지합니다.",
+    "unity": "6000.3.8f1",
+    "version": "1.0.15"
+  },
+  "signed": {
+    "payload": "eyJhYmkiOiJhcm02NC12OGEiLCJieXRlcyI6NzU4NjY1NCwiY2hhbm5lbCI6InN0YWJsZSIsImVkaXRpb24iOiJnaXJsc2NyZWF0aW9uLXIxOCIsImVuYWJsZWQiOnRydWUsImV4cGlyZXMiOjE4MzAzNDAwMzYsImZpbGVzIjp7Ik1vZHMvR0NDYW52YXMuZGxsIjoiMjNhMWM5MjMyMzRjZDliYTMzMGU3NmJiMzNmZjYxOWFjNTRmMDYzMDEwNDIyM2Y0YmM2MDA4NDhjNDVlZTFiMiJ9LCJpc3N1ZWQiOjE3OTg4MDQwMzYsImxvYWRlclNoYSI6ImUwOThiOTQzYjRmODNiYWYyMTllOWNlMzMwYmUyYWEwYmM3YzY5ZTAxOWY0OTY4ZWUzNjJiZmI3YWFlZTg1MDYiLCJtaW5QYXRjaGVyIjoyOCwibW9kdWxlSWQiOiI5YzJkZmIxYi0wNWI1LTQ3OTUtYmE5MC1kZjgyM2JkYjY1MWIiLCJzY2hlbWEiOjEsInNlcmlhbCI6Nywic2hhMjU2IjoiZDU1NDdiOWVmZGUwNjc3OWE1ZTUzODFmZjJmZDc1ZDRkMGVkODQzZTg4NmVlMzNiYWQxY2E2ZmIzMTMxMmVmYSIsInNvdXJjZUNvZGVzIjpbMTQ0LDE0NV0sInN1bW1hcnkiOiLqsIDssaAg7KCc66qp6rO8IOyghO2IrCDsiqTtgqwg7ISk66qF7J2YIOykhOuwlOq/iOydhCDqsJzshKDtlZjqs6Ag67Cw7IaNIOuyhO2KvCDqsrnsuajqs7wg66+47IWYIOuwsOuEiCDtlZzquIAg7ZGc7IucIOuIhOudveydhCDrs7TsmYTtlojsirXri4jri6QuIO2VnOq1reyWtCDrjbDsnbTthLAgMTjtjJDsnYQg7Jyg7KeA7ZWp64uI64ukLiIsInVuaXR5IjoiNjAwMC4zLjhmMSIsInZlcnNpb24iOiIxLjAuMTUifQ==",
+    "signature": "JHL4lGG2fftvrOOxr5lMToR1YimhZlG6cyOMRjVODV5kbX9sR5AHznQMllM4PDTXCOpqum8o/NaIF9uY6DAZfL0WTZ9msumZr9LIYv8sEXl2W97VS7yvm8GFLTmiKK0x67Ewb8BDxMyhQl7zCC12xEOa74cTOhpAeNsuPbspIrFlGwxD5/BUgPNHEwBI/a4HKE5OVYg9Gq3Mv9HBbnlkSPsntD8a9Qrulf3LxuwE4lJP1QvhcyKTL8hvi1QZUoR+DVQtqE2X9bmlrXdc2z42wnBtFFMZxBYoDcwMwwG4Borzq7Znl+PLZshNgXs7cblsSzyOLTlxS+SdgFHtcT6fKMR2+hC1WUdtvkxKNp8c9UPFLE5TlWEDQevbKekncamdnjyS6sdK/DNyhgw3622zVxb1ayAQbZu6KykFi6QeiyWwqsENysVw7pXPzE5qH27mK7mMSUeB0wGTOI5lynBUzRNzibKslPinzQ+ZKINbU+OHhRbTcH8J8gUTohIA6mHB"
+  }
+}
